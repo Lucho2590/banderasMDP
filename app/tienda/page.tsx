@@ -12,7 +12,7 @@ import CategoryThumb from "@/components/CategoryThumb";
 import { DropdownSelect } from "@/components/ui/dropdown-select";
 import { trackSearch, trackSelectCategory } from "@/lib/analytics";
 import { trackSearchQuery } from "@/lib/analyticsHelpers";
-import { getProductPrice, getTotalStock, useShopCategories } from "@/lib/shop";
+import { getProductPrice, isAvailable, isMadeToOrder, useShopCategories } from "@/lib/shop";
 
 /** Orden: el valor es el que va en la URL (?orden=…). */
 type SortOption = "relevancia" | "precio-asc" | "precio-desc" | "mas-vendidos" | "nuevos";
@@ -46,7 +46,7 @@ function Tienda() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { categories, products, loading } = useShopCategories();
+  const { categories, products, madeToOrderIds, loading } = useShopCategories();
 
   // ---- Estado que vive en la URL (compartible) ----
   const categoryParam = params.get("categoria");
@@ -102,18 +102,19 @@ function Tienda() {
       const v = getProductPrice(p);
       return v >= price[0] && v <= price[1];
     });
-    if (onlyInStock) list = list.filter((p) => getTotalStock(p) > 0);
+    if (onlyInStock) list = list.filter((p) => isAvailable(p, madeToOrderIds));
 
     const sorted = [...list];
     switch (sortBy) {
       case "relevancia":
-        // Primero lo que se puede comprar y se ve bien: con foto y con stock.
+        // Primero lo que se puede comprar y se ve bien: con foto y con stock
+        // (o a pedido).
         // `sort` es estable, así que dentro de cada grupo se mantiene el orden
         // de Firestore (más nuevos primero).
         sorted.sort(
           (a, b) =>
             Number(!!b.imageUrls?.[0]) - Number(!!a.imageUrls?.[0]) ||
-            Number(getTotalStock(b) > 0) - Number(getTotalStock(a) > 0)
+            Number(isAvailable(b, madeToOrderIds)) - Number(isAvailable(a, madeToOrderIds))
         );
         break;
       case "precio-asc":
@@ -130,7 +131,7 @@ function Tienda() {
         break;
     }
     return sorted;
-  }, [baseProducts, price, onlyInStock, sortBy]);
+  }, [baseProducts, price, onlyInStock, sortBy, madeToOrderIds]);
 
   // "Más vendido": los N con más ventas de toda la tienda.
   const topSellerIds = useMemo(
@@ -301,6 +302,7 @@ function Tienda() {
                       index={index % PAGE_SIZE}
                       categoryName={product.categories?.map((id) => categoryNameById.get(id)).find(Boolean)}
                       badge={topSellerIds.has(product.id) ? ("Más vendido" satisfies ProductBadge) : undefined}
+                      madeToOrder={isMadeToOrder(product, madeToOrderIds)}
                     />
                   ))}
                 </div>

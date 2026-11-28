@@ -7,7 +7,7 @@ import ProductCard from "@/components/ProductCard";
 import ProductCardSkeleton from "@/components/ProductCardSkeleton";
 import CategoryThumb from "@/components/CategoryThumb";
 import SectionHeading from "./SectionHeading";
-import { getTotalStock, useShopCategories } from "@/lib/shop";
+import { isAvailable, isMadeToOrder, useShopCategories } from "@/lib/shop";
 
 const FEATURED = 4;
 
@@ -16,7 +16,7 @@ const FEATURED = 4;
  * productos alimenta las dos secciones.
  */
 export default function ShopHighlights() {
-  const { categories, products, loading } = useShopCategories();
+  const { categories, products, madeToOrderIds, loading } = useShopCategories();
 
   // Destacados: primero los que tienen foto y stock, y entre ellos los más vendidos;
   // si no alcanzan, se completa con los más nuevos.
@@ -26,12 +26,12 @@ export default function ShopHighlights() {
         .sort(
           (a, b) =>
             Number(!!b.imageUrls?.[0]) - Number(!!a.imageUrls?.[0]) ||
-            Number(getTotalStock(b) > 0) - Number(getTotalStock(a) > 0) ||
+            Number(isAvailable(b, madeToOrderIds)) - Number(isAvailable(a, madeToOrderIds)) ||
             (b.salesCount || 0) - (a.salesCount || 0) ||
             new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()
         )
         .slice(0, FEATURED),
-    [products]
+    [products, madeToOrderIds]
   );
   const categoryNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
@@ -41,7 +41,7 @@ export default function ShopHighlights() {
       <section className="pb-4 pt-14 lg:pt-16">
         <div className="container mx-auto px-4 lg:px-8">
           <SectionHeading eyebrow="Categorías" title="Encontrá lo que necesitás" />
-          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-3">
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-7 lg:gap-3">
             {loading
               ? Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="h-[178px] animate-pulse rounded-2xl bg-brand-bg-secondary" />
@@ -65,7 +65,7 @@ export default function ShopHighlights() {
                   ))}
                   <Link
                     href="/tienda"
-                    className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-sky-reflection-200 bg-sky-reflection-50 p-4 text-center text-sky-reflection-600 transition-colors hover:border-sky-reflection-600"
+                    className="group col-span-2 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed sm:col-span-3 lg:col-span-1 border-sky-reflection-200 bg-sky-reflection-50 p-4 text-center text-sky-reflection-600 transition-colors hover:border-sky-reflection-600"
                   >
                     <span className="grid h-11 w-11 place-items-center rounded-full bg-white">
                       <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
@@ -103,6 +103,7 @@ export default function ShopHighlights() {
                   index={i}
                   categoryName={p.categories?.map((id) => categoryNameById.get(id)).find(Boolean)}
                   badge={(p.salesCount || 0) > 0 ? "Más vendido" : undefined}
+                  madeToOrder={isMadeToOrder(p, madeToOrderIds)}
                 />
               ))
             )}

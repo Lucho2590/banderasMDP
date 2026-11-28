@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Package, Plus, ShoppingCart } from "lucide-react";
+import { Check, Package, Plus, Scissors, ShoppingCart } from "lucide-react";
 import { TProduct } from "@/types/product";
 import { useCart } from "@/context/CartContext";
 import { generateProductSlug } from "@/lib/slugify";
@@ -19,6 +19,8 @@ interface ProductCardProps {
   categoryName?: string;
   /** Etiqueta extra (ej. "Más vendido"). "Nuevo" y "Sin stock" se calculan solos. */
   badge?: ProductBadge;
+  /** Se fabrica a pedido: nunca está "sin stock" y lleva la etiqueta "A pedido". */
+  madeToOrder?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ interface ProductCardProps {
  * de la celda y cada bloque reserva su alto (categoría, nombre en 2 renglones,
  * renglón "Desde"), así el precio y el botón quedan alineados en la fila.
  */
-export default function ProductCard({ product, index = 0, categoryName, badge }: ProductCardProps) {
+export default function ProductCard({ product, index = 0, categoryName, badge, madeToOrder = false }: ProductCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
   const { addToCart } = useCart();
@@ -35,14 +37,16 @@ export default function ProductCard({ product, index = 0, categoryName, badge }:
   const href = `/tienda/${slug}`;
   const hasMultipleVariants = product.hasVariants && product.variants.length > 1;
   const price = getProductPrice(product);
-  const isOutOfStock = getTotalStock(product) === 0;
+  const isOutOfStock = !madeToOrder && getTotalStock(product) === 0;
   const isNew = isNewProduct(product.createdAt);
   const mainImage = product.imageUrls?.[0];
   const secondaryImage = product.imageUrls?.[1];
 
   const tag: { label: string; className: string; icon?: React.ReactNode } | null = isOutOfStock
     ? { label: "Sin stock", className: "bg-charcoal-blue-600 text-white", icon: <Package className="h-3 w-3" /> }
-    : isNew
+    : madeToOrder
+      ? { label: "A pedido", className: "bg-sun text-charcoal-blue-900", icon: <Scissors className="h-3 w-3" /> }
+      : isNew
       ? { label: "Nuevo", className: "bg-whatsapp text-white" }
       : badge
         ? { label: badge, className: "bg-white text-brand-text-primary" }

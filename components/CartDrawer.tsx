@@ -16,6 +16,7 @@ import { EcommerceOrderItem } from "@/types/ecommerceOrder";
 import { markCartAsConverted } from "@/lib/abandonedCartHelpers";
 import { WA_CTA, WHATSAPP_PHONE } from "@/lib/contact";
 import { CustomerInfo, getCustomerInfo } from "@/lib/customerInfo";
+import { isMadeToOrder, useMadeToOrderIds } from "@/lib/shop";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const { cart, updateQuantity, removeFromCart, getCartTotal, getCartItemsCount, clearCart } = useCart();
 
   const total = getCartTotal();
+  const madeToOrderIds = useMadeToOrderIds();
   const itemsCount = getCartItemsCount();
 
   const [isProcessingOrder, setIsProcessingOrder] = useState(false);
@@ -292,9 +294,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                       ? item.product.imageUrls[0]
                       : null;
 
-                    // Obtener stock disponible
+                    // Obtener stock disponible (los productos "a pedido" no tienen tope)
                     const availableStock = variant?.stock ?? item.product.stock ?? 999;
-                    const maxQuantity = typeof availableStock === 'number' ? availableStock : 999;
+                    const maxQuantity = isMadeToOrder(item.product, madeToOrderIds)
+                      ? 999
+                      : typeof availableStock === 'number' ? availableStock : 999;
 
                   return (
                     <div
