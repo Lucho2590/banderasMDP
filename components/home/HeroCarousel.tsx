@@ -17,20 +17,14 @@ type Slide = {
 };
 
 /**
- * NOTA: las fotos son de producto y de baja resolución (400px). Reemplazar por
- * fotos propias en alta (mínimo 1200px) cuando estén disponibles.
+ * NOTA: la foto es de producto y de baja resolución (400px). Reemplazar por
+ * una foto propia en alta (mínimo 1200px) cuando esté disponible.
  */
 const slides: Slide[] = [
   {
     src: "/productos/ceremonia/argentina-bonaerense.jpg",
     alt: "Bandera de ceremonia con sol",
     label: "Bandera de ceremonia",
-    fit: "cover",
-  },
-  {
-    src: "/productos/ceremonia/bandas.jpg",
-    alt: "Banda celeste y blanca con flecos dorados",
-    label: "Banda con flecos",
     fit: "cover",
   },
   {
@@ -52,8 +46,8 @@ const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
 
 /**
  * Carrusel del hero: las imágenes pasan solas (crossfade suave), con flechas,
- * puntos, swipe en mobile, flechas de teclado y lightbox para ver las
- * infografías en grande. Sólo se detiene con el lightbox abierto, cuando el
+ * puntos, swipe en mobile y flechas de teclado. Clic en una imagen (o Enter)
+ * la abre en grande (lightbox) para leer las infografías. Sólo se detiene con el lightbox abierto, cuando el
  * hero no está en pantalla o con la pestaña oculta.
  */
 export default function HeroCarousel({ className = "" }: { className?: string }) {
@@ -62,6 +56,7 @@ export default function HeroCarousel({ className = "" }: { className?: string })
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
+  const dragged = useRef(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -112,6 +107,7 @@ export default function HeroCarousel({ className = "" }: { className?: string })
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") go(1);
         if (e.key === "ArrowLeft") go(-1);
+        if (e.key === "Enter" && e.target === e.currentTarget) setLightboxOpen(true);
       }}
       className={`group/carousel relative w-full overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-reflection-400 ${className}`}
     >
@@ -132,8 +128,19 @@ export default function HeroCarousel({ className = "" }: { className?: string })
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.18}
+          onPointerDownCapture={() => {
+            dragged.current = false;
+          }}
+          onDragStart={() => {
+            dragged.current = true;
+          }}
           onDragEnd={onDragEnd}
-          className={`absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing ${
+          // Clic / toque en la imagen → se abre en grande; no si fue un arrastre
+          // (swipe para pasar de imagen).
+          onTap={() => {
+            if (!dragged.current) setLightboxOpen(true);
+          }}
+          className={`absolute inset-0 cursor-zoom-in touch-pan-y ${
             slide.fit === "contain"
               ? "bg-gradient-to-br from-sky-reflection-50 to-sky-reflection-100 px-4 pb-[68px] pt-4 sm:px-7 sm:pb-[76px] sm:pt-7"
               : ""
