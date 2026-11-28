@@ -1,18 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowRight, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { YEARS_EXPERIENCE } from "@/lib/contact";
+import HeroCarousel from "./HeroCarousel";
 
 const checks = ["Fabricación propia", "Envíos a todo el país", "Compra segura"];
 
 /**
- * Hero institucional: copy + CTAs a la izquierda, dos fotos a la derecha.
- *
- * NOTA DE IMÁGENES: son fotos de producto de baja resolución (400px). Reemplazar
- * por fotos propias del taller / productos en alta (mínimo 1200px de ancho).
+ * Hero institucional: copy + CTAs a la izquierda, carrusel de imágenes a la
+ * derecha (ver HeroCarousel).
  */
 export default function Hero() {
   return (
@@ -84,28 +82,11 @@ export default function Hero() {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.1 }}
-          className="relative grid h-[260px] grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)] gap-3 sm:h-[340px] lg:h-[400px] lg:gap-3.5"
+          className="relative"
         >
-          <figure className="relative overflow-hidden rounded-2xl shadow-hero-panel">
-            <Image
-              src="/productos/ceremonia/argentina-bonaerense.jpg"
-              alt="Bandera de ceremonia con sol bordado"
-              fill
-              priority
-              sizes="(max-width: 1024px) 60vw, 30vw"
-              className="object-cover"
-            />
-          </figure>
-          <figure className="relative mt-10 overflow-hidden rounded-2xl shadow-hero-panel lg:mt-[70px]">
-            <Image
-              src="/productos/ceremonia/bandas.jpg"
-              alt="Banda con flecos dorados"
-              fill
-              sizes="(max-width: 1024px) 40vw, 20vw"
-              className="object-cover"
-            />
-          </figure>
-          <div className="absolute -bottom-4 left-3 flex items-center gap-3 rounded-2xl border-l-4 border-sun bg-white px-4 py-3 shadow-[0_18px_40px_-16px_rgba(11,31,51,0.35)] lg:-left-6 lg:bottom-7">
+          <HeroCarousel className="aspect-square rounded-2xl shadow-hero-panel sm:aspect-[5/4] lg:aspect-auto lg:h-[480px]" />
+          {/* Cuelga del borde inferior: no tapa las infografías ni los controles */}
+          <div className="pointer-events-none absolute -bottom-6 left-3 z-20 flex items-center gap-3 rounded-2xl border-l-4 border-sun bg-white px-4 py-3 shadow-[0_18px_40px_-16px_rgba(11,31,51,0.35)] lg:-left-6">
             <b className="font-display text-[28px] font-extrabold tracking-[-0.04em] text-sky-reflection-600">
               +{YEARS_EXPERIENCE}
             </b>

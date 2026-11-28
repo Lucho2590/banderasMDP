@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { YEARS_EXPERIENCE } from "@/lib/contact";
-import AboutCarousel from "./AboutCarousel";
 
-/** Bloque "Nosotros": carrusel (foto + infografías) a la izquierda + copy a la derecha. */
+/**
+ * Bloque "Nosotros": imagen a la izquierda + copy a la derecha.
+ *
+ * NOTA DE IMAGEN: PLACEHOLDER de baja resolución. Reemplazar por una foto real
+ * de detalle de confección/costura de una bandera argentina y quitar el marcador.
+ */
 export default function AboutShort() {
   return (
     <section id="nosotros" className="scroll-mt-40 bg-white pb-14 pt-14 lg:pb-[76px] lg:pt-16">
@@ -18,11 +23,23 @@ export default function AboutShort() {
           transition={{ duration: 0.5 }}
           className="grid grid-cols-1 overflow-hidden rounded-[20px] bg-[#F3F9FC] lg:grid-cols-2"
         >
-          {/* Carrusel: foto + infografías */}
-          <AboutCarousel />
+          {/* Imagen - PLACEHOLDER */}
+          <div className="relative min-h-[240px] lg:min-h-[390px]">
+            <Image
+              src="/productos/ceremonia/argentina-bonaerense.jpg"
+              alt="Confección de banderas en el taller de Banderas MDP"
+              fill
+              quality={90}
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover"
+            />
+            <span className="absolute right-3 top-3 rounded-md bg-brand-text-primary/45 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm">
+              Imagen de muestra · reemplazar por foto real
+            </span>
+          </div>
 
           {/* Copy */}
-          <div className="px-6 py-9 lg:flex lg:flex-col lg:justify-center lg:p-14">
+          <div className="px-6 py-9 lg:p-14">
             <p className="flex items-center gap-2.5 text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-sky-reflection-600">
               <span className="h-[3px] w-[22px] rounded-full bg-sun" />
               Somos Banderas MDP

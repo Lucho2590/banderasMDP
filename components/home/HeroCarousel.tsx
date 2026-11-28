@@ -10,48 +10,54 @@ import ImageLightbox from "@/components/ImageLightbox";
 type Slide = {
   src: string;
   alt: string;
-  caption: string;
+  /** Nombre corto para lectores de pantalla y los puntos de navegación. */
+  label: string;
   /** Las fotos llenan el recuadro; las infografías se muestran enteras. */
   fit: "cover" | "contain";
 };
 
 /**
- * NOTA: la primera es una foto de producto de baja resolución (400px).
- * Reemplazar por una foto del taller en alta cuando esté disponible.
+ * NOTA: las fotos son de producto y de baja resolución (400px). Reemplazar por
+ * fotos propias en alta (mínimo 1200px) cuando estén disponibles.
  */
 const slides: Slide[] = [
   {
     src: "/productos/ceremonia/argentina-bonaerense.jpg",
-    alt: "Bandera de ceremonia con sol bordado, confeccionada en el taller de Banderas MDP",
-    caption: "Sol bordado a mano",
+    alt: "Bandera de ceremonia con sol",
+    label: "Bandera de ceremonia",
+    fit: "cover",
+  },
+  {
+    src: "/productos/ceremonia/bandas.jpg",
+    alt: "Banda celeste y blanca con flecos dorados",
+    label: "Banda con flecos",
     fit: "cover",
   },
   {
     src: "/nosotros/bandera-argentina-de-ceremonia.png",
     alt: "Infografía: partes de la bandera argentina de ceremonia (moharra, moño con corbata, sol de mayo, regatón, asta, tahalí y bandas escoltas)",
-    caption: "Bandera de ceremonia",
+    label: "Partes de la bandera de ceremonia",
     fit: "contain",
   },
   {
     src: "/nosotros/significado-escudo-nacional.png",
     alt: "Infografía: significado del Escudo Nacional argentino (sol naciente, laurel, gorro frigio, pica, apretón de manos y óvalo)",
-    caption: "Significado del Escudo Nacional",
+    label: "Significado del Escudo Nacional",
     fit: "contain",
   },
 ];
 
-const AUTOPLAY_MS = 6500;
+const AUTOPLAY_MS = 5000;
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
 
 /**
- * Carrusel del bloque "Somos Banderas MDP": crossfade suave, autoplay que se
- * pausa al pasar el mouse / al enfocar / fuera de pantalla, swipe en mobile,
- * flechas de teclado y lightbox para ver las infografías en grande.
+ * Carrusel del hero: las imágenes pasan solas (crossfade suave), con flechas,
+ * puntos, swipe en mobile, flechas de teclado y lightbox para ver las
+ * infografías en grande. Sólo se detiene con el lightbox abierto, cuando el
+ * hero no está en pantalla o con la pestaña oculta.
  */
-export default function AboutCarousel() {
+export default function HeroCarousel({ className = "" }: { className?: string }) {
   const [[index, direction], setState] = useState<[number, number]>([0, 0]);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [inView, setInView] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -59,7 +65,14 @@ export default function AboutCarousel() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const paused = hovered || focused || !inView || lightboxOpen || !!reduceMotion;
+  const [tabVisible, setTabVisible] = useState(true);
+  const paused = !inView || !tabVisible || lightboxOpen;
+
+  useEffect(() => {
+    const onVis = () => setTabVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
   const go = useCallback((delta: number) => {
     setState(([i]) => [(i + delta + slides.length) % slides.length, delta]);
@@ -70,7 +83,7 @@ export default function AboutCarousel() {
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.4 });
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.25 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -96,17 +109,11 @@ export default function AboutCarousel() {
       aria-roledescription="carrusel"
       aria-label="Imágenes de Banderas MDP"
       tabIndex={0}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocused(false);
-      }}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") go(1);
         if (e.key === "ArrowLeft") go(-1);
       }}
-      className="group/carousel relative aspect-square w-full overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-reflection-400"
+      className={`group/carousel relative w-full overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-reflection-400 ${className}`}
     >
       {/* Slides */}
       <AnimatePresence initial={false} custom={direction}>
@@ -133,7 +140,7 @@ export default function AboutCarousel() {
           }`}
           role="group"
           aria-roledescription="diapositiva"
-          aria-label={`${index + 1} de ${slides.length}: ${slide.caption}`}
+          aria-label={`${index + 1} de ${slides.length}: ${slide.label}`}
         >
           {/* Infografías: tarjeta blanca centrada; fotos: a sangre */}
           <div
@@ -173,20 +180,8 @@ export default function AboutCarousel() {
         <Maximize2 className="h-4 w-4" />
       </button>
 
-      {/* Barra inferior: leyenda + indicadores + flechas */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 p-3 sm:p-4">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={slide.caption}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.3 }}
-            className="truncate rounded-full bg-charcoal-blue-900/80 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm"
-          >
-            {slide.caption}
-          </motion.span>
-        </AnimatePresence>
+      {/* Barra inferior: indicadores + flechas */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-end gap-3 p-3 sm:p-4">
 
         <div className="pointer-events-auto flex flex-shrink-0 items-center gap-1 rounded-full bg-white/90 p-1 shadow-[0_6px_16px_-8px_rgba(11,31,51,0.45)] backdrop-blur-sm">
           <button
@@ -206,7 +201,7 @@ export default function AboutCarousel() {
                   key={s.src}
                   type="button"
                   onClick={() => goTo(i)}
-                  aria-label={`Ir a la imagen ${i + 1}: ${s.caption}`}
+                  aria-label={`Ir a la imagen ${i + 1}: ${s.label}`}
                   aria-current={active}
                   className={`relative h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
                     active ? "w-7 bg-sky-reflection-100" : "w-1.5 bg-charcoal-blue-300 hover:bg-charcoal-blue-400"
