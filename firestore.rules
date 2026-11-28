@@ -1,0 +1,111 @@
+rules_version = '2';
+
+// Reglas de Firestore del proyecto `publimartools` (compartido con el CRM).
+// Fuente de verdad: este archivo. Deploy:
+//   firebase deploy --only firestore:rules --project publimartools
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Productos: lectura pública SOLO si ecommerce = true
+    match /products/{productId} {
+      allow read: if resource.data.ecommerce == true;
+      allow write: if request.auth != null;
+    }
+
+    // Clientes: lectura pública (para el carousel de logos)
+    match /clientes/{clienteId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Promociones: lectura pública (para banners)
+    match /promociones/{promoId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Categorías: lectura pública (para filtros de tienda)
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // ==========================================
+    // PEDIDOS DE ECOMMERCE
+    // ==========================================
+    match /ecommerceOrders/{orderId} {
+      allow read: if true;                   // Permitir lectura pública
+      allow create: if true;                 // Cualquiera puede crear
+      allow update: if true;                 // Cualquiera puede actualizar
+      allow delete: if request.auth != null; // Solo admin puede borrar
+    }
+
+    // ==========================================
+    // CARRITOS ABANDONADOS
+    // ==========================================
+    match /abandonedCarts/{cartId} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if true;
+      allow delete: if request.auth != null;
+    }
+
+    // ==========================================
+    // FORMULARIO DE CONTACTO (/contacto)
+    // Cualquiera puede crear un envío (validado). Leer/editar/borrar
+    // queda solo para admin vía la regla genérica del final.
+    // ==========================================
+    match /contactSubmissions/{submissionId} {
+      allow create: if request.resource.data.keys().hasOnly(
+                         ['name', 'email', 'phone', 'message', 'sessionId',
+                          'timestamp', 'userAgent', 'referrer'])
+                    && request.resource.data.keys().hasAll(
+                         ['name', 'email', 'message', 'timestamp'])
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() <= 200
+                    && request.resource.data.email is string
+                    && request.resource.data.email.size() <= 200
+                    && request.resource.data.email.matches('^[^@ ]+@[^@ ]+$')
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() > 0
+                    && request.resource.data.message.size() <= 5000
+                    && request.resource.data.timestamp == request.time;
+    }
+
+    // ==========================================
+    // ANALYTICS - Escritura pública
+    // ==========================================
+
+    // Estadísticas agregadas por producto
+    match /productAnalytics/{productId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Eventos de vistas de productos
+    match /productViewEvents/{eventId} {
+      allow read: if request.auth != null;
+      allow create: if true;
+    }
+
+    // Consultas de búsqueda
+    match /searchQueries/{queryId} {
+      allow read: if request.auth != null;
+      allow create: if true;
+    }
+
+    // Embudos de conversión
+    match /conversionFunnels/{sessionId} {
+      allow read, write: if true;
+    }
+
+    // ==========================================
+    // RESTO DE COLECCIONES DEL CRM
+    // (orders, viaPublica, etc.)
+    // ==========================================
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
