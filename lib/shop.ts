@@ -50,6 +50,8 @@ export function formatPrice(value: number): string {
  *                             como "sin stock", llevan la etiqueta "A pedido" y
  *                             el filtro "Solo con stock" no los oculta.
  *   - `orden: <número>`     → orden en la web (menor primero). Opcional.
+ *   - `imageUrl: <url>`     → imagen de portada de la categoría. Opcional: si
+ *                             no tiene, se usa la foto de uno de sus productos.
  *
  * RESPALDO: mientras una categoría no tenga el campo cargado (ni true ni false),
  * se usan estas listas, que reflejan la configuración anterior. Una vez que
@@ -123,17 +125,27 @@ export function useShopCategories() {
         const inCategory = products.filter((p) => p.categories?.includes(c.id));
         // Fotos posibles para la portada (primera foto de cada producto, sin repetir).
         const candidates = [...new Set(inCategory.map((p) => p.imageUrls?.[0]).filter((u): u is string => !!u))];
-        return { id: c.id, name: c.name, slug: categorySlug(c.name), count: inCategory.length, candidates };
+        const own = c.imageUrl?.trim() || null;
+        return { id: c.id, name: c.name, slug: categorySlug(c.name), count: inCategory.length, candidates, own };
       })
       .filter((c) => c.count > 0);
 
-    // Portadas sin repetir: un mismo producto suele estar en varias categorías
-    // (ej. una bandera en Automovilismo, Flameo y Poliamida). Se asignan primero
-    // las categorías con menos fotos posibles, y cada una toma la primera foto
-    // que todavía no use otra; si no queda ninguna libre, repite.
+    // Portadas: 1) la imagen propia de la categoría (`imageUrl`, cargada en el
+    // admin). 2) Si no tiene, la foto de uno de sus productos, sin repetir: un
+    // mismo producto suele estar en varias categorías (ej. una bandera en
+    // Automovilismo, Flameo y Poliamida). Se asignan primero las categorías con
+    // menos fotos posibles y cada una toma una que no use otra; si no queda
+    // ninguna libre, repite.
     const used = new Set<string>();
     const covers = new Map<string, string | null>();
+    for (const c of visible) {
+      if (c.own) {
+        covers.set(c.id, c.own);
+        used.add(c.own);
+      }
+    }
     [...visible]
+      .filter((c) => !c.own)
       .sort((a, b) => a.candidates.length - b.candidates.length)
       .forEach((c) => {
         const free = c.candidates.find((u) => !used.has(u));
@@ -142,7 +154,7 @@ export function useShopCategories() {
         covers.set(c.id, cover);
       });
 
-    return visible.map(({ candidates: _candidates, ...c }) => ({ ...c, cover: covers.get(c.id) ?? null }));
+    return visible.map(({ candidates: _candidates, own: _own, ...c }) => ({ ...c, cover: covers.get(c.id) ?? null }));
   }, [categories, products]);
 
   const madeToOrderIds = useMemo(() => madeToOrderIdsOf(categories), [categories]);

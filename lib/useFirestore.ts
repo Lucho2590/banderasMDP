@@ -48,6 +48,8 @@ export interface Category {
   visibleEnWeb?: boolean;
   /** Sus productos se fabrican a pedido (nunca "sin stock"). Se edita desde el admin. */
   aPedido?: boolean;
+  /** Imagen de portada de la categoría (URL). Se carga desde el admin. */
+  imageUrl?: string;
 }
 
 /**
