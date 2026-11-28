@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Menu, X, Phone, Search, ShoppingCart } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Phone, Search, ShoppingCart } from "lucide-react";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useCart } from "@/context/CartContext";
 import CartDrawer from "./CartDrawer";
 import { PHONE, PHONE_DISPLAY } from "@/lib/contact";
@@ -50,6 +50,7 @@ export default function Header() {
   );
 
   return (
+    <MotionConfig reducedMotion="user">
     <motion.header
       initial={{ y: -100 }}
       animate={{ y: 0 }}
@@ -81,6 +82,9 @@ export default function Header() {
           </Link>
 
           {/* Navegación desktop */}
+          {/* Hover: subrayado que crece de izquierda a derecha.
+              Activo: subrayado fijo que se desliza al tab nuevo al navegar
+              (layoutId compartido; el Header persiste entre páginas). */}
           <nav className="hidden items-center gap-7 lg:flex">
             {navItems.map((item) => {
               const isActive = pathname === item.href;
@@ -88,13 +92,28 @@ export default function Header() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`text-sm font-bold transition-colors ${
+                  aria-current={isActive ? "page" : undefined}
+                  className={`group relative py-1.5 text-sm font-bold transition-colors duration-200 ${
                     isActive
                       ? "text-sky-reflection-600"
                       : "text-brand-text-primary hover:text-sky-reflection-600"
                   }`}
                 >
                   {item.label}
+                  {!isActive && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-x-0 -bottom-0.5 h-0.5 origin-left scale-x-0 rounded-full bg-sky-reflection-600/50 transition-transform duration-300 ease-out group-hover:scale-x-100"
+                    />
+                  )}
+                  {isActive && (
+                    <motion.span
+                      aria-hidden
+                      layoutId="nav-active-underline"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-sky-reflection-600"
+                    />
+                  )}
                 </Link>
               );
             })}
@@ -133,12 +152,36 @@ export default function Header() {
               {cartBadge}
             </button>
 
+            {/* Hamburguesa que se transforma en X: la raya de arriba y la de
+                abajo se cruzan en el centro y la del medio se desvanece. */}
             <button
-              className="rounded-lg p-2 text-brand-text-primary transition-colors hover:bg-brand-bg-secondary"
+              className={`rounded-lg p-2 text-brand-text-primary transition-colors duration-200 ${
+                isMenuOpen ? "bg-brand-bg-secondary" : "hover:bg-brand-bg-secondary"
+              }`}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              aria-label="Abrir menú"
+              aria-label={isMenuOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={isMenuOpen}
             >
-              {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              <span className="relative block h-6 w-6" aria-hidden>
+                <motion.span
+                  className="absolute left-[3px] top-[11px] h-0.5 w-[18px] rounded-full bg-current"
+                  initial={false}
+                  animate={isMenuOpen ? { y: 0, rotate: 45 } : { y: -6, rotate: 0 }}
+                  transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+                />
+                <motion.span
+                  className="absolute left-[3px] top-[11px] h-0.5 w-[18px] rounded-full bg-current"
+                  initial={false}
+                  animate={isMenuOpen ? { opacity: 0, scaleX: 0.2 } : { opacity: 1, scaleX: 1 }}
+                  transition={{ duration: 0.2 }}
+                />
+                <motion.span
+                  className="absolute left-[3px] top-[11px] h-0.5 w-[18px] rounded-full bg-current"
+                  initial={false}
+                  animate={isMenuOpen ? { y: 0, rotate: -45 } : { y: 6, rotate: 0 }}
+                  transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+                />
+              </span>
             </button>
           </div>
         </div>
@@ -200,5 +243,6 @@ export default function Header() {
       {/* Cart Drawer */}
       <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
     </motion.header>
+    </MotionConfig>
   );
 }
