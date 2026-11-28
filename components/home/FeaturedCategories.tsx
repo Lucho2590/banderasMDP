@@ -67,11 +67,14 @@ export default function FeaturedCategories() {
                   <ArrowRight className="h-4 w-4" />
                 </span>
 
+                {/* La descripción reserva siempre 3 renglones (min-h = 3 × 1.45em)
+                    para que el bloque tenga el mismo alto en todas las tarjetas y
+                    los títulos queden nivelados, tenga 2 o 3 renglones el texto. */}
                 <div className="absolute inset-x-4 bottom-4">
                   <h3 className="font-sans text-[15px] font-extrabold uppercase leading-tight tracking-tight text-white md:text-lg xl:text-[15px]">
                     {collection.name}
                   </h3>
-                  <p className="mt-1.5 text-[11px] leading-[1.45] text-sky-reflection-50">
+                  <p className="mt-1.5 line-clamp-3 min-h-[4.35em] text-[11px] leading-[1.45] text-sky-reflection-50">
                     {collection.description}
                   </p>
                 </div>

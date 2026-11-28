@@ -10,12 +10,11 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import type { CatalogProduct } from "@/data/productCategories";
-
-const WHATSAPP_PHONE = "542235416600";
+import { WA_CTA, waLink } from "@/lib/contact";
 
 function buildWhatsAppLink(product: CatalogProduct) {
   const text = `Hola! Quería consultar por ${product.name} (${product.categoryName}).`;
-  return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(text)}`;
+  return waLink(text);
 }
 
 function ChipRow({
@@ -102,9 +101,10 @@ export default function ProductDetailModal({ product, onClose }: Props) {
               <div className="mt-auto pt-6 flex flex-col gap-2.5">
                 <a
                   href={buildWhatsAppLink(product)}
+                  {...WA_CTA}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-success text-white rounded-xl font-semibold hover:bg-success-hover transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-whatsapp text-white rounded-xl font-semibold hover:bg-whatsapp-hover transition-colors"
                 >
                   <MessageCircle className="h-5 w-5" />
                   Consultar por WhatsApp

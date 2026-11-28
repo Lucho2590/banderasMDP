@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { motion } from "framer-motion";
-import { waLink } from "@/lib/contact";
+import { WA_CTA, waLink } from "@/lib/contact";
 
 /**
  * Hero principal de la homepage: texto a la izquierda + fotografía a la derecha.
@@ -63,6 +63,7 @@ export default function Hero() {
               </Link>
               <a
                 href={waLink("Hola, quería hacerles una consulta.")}
+                {...WA_CTA}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center rounded-full border-[1.5px] border-sky-reflection-600 bg-white px-7 py-4 text-[15px] font-extrabold text-sky-reflection-600 transition-colors hover:bg-sky-reflection-50"

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MapPin, Phone, MessageCircle, Mail, Send, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 import { submitContactForm } from "@/lib/contactHelpers";
+import { WA_CTA, waLink } from "@/lib/contact";
 
 export default function ContactoPage() {
   const [formData, setFormData] = useState({
@@ -69,7 +70,7 @@ export default function ContactoPage() {
       icon: MessageCircle,
       title: "WhatsApp",
       content: "223-541 6600",
-      href: "https://wa.me/542235416600",
+      href: waLink(),
     },
     {
       icon: Mail,
@@ -123,6 +124,7 @@ export default function ContactoPage() {
                         {info.href ? (
                           <a
                             href={info.href}
+                            {...(info.title === "WhatsApp" ? WA_CTA : {})}
                             target={info.href.startsWith("http") ? "_blank" : undefined}
                             rel={info.href.startsWith("http") ? "noopener noreferrer" : undefined}
                             className="text-muted-foreground hover:text-primary transition-colors"

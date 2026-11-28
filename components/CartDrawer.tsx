@@ -3,6 +3,8 @@
 import { useCart } from "@/context/CartContext";
 import { X, Plus, Minus, Trash2, ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { trackViewCart, trackBeginCheckout } from "@/lib/analytics";
 import { trackCheckoutStarted, trackProductPurchase } from "@/lib/analyticsHelpers";
 import {
@@ -12,6 +14,7 @@ import {
 } from "@/lib/ecommerceOrderHelpers";
 import { EcommerceOrderItem } from "@/types/ecommerceOrder";
 import { markCartAsConverted } from "@/lib/abandonedCartHelpers";
+import { WA_CTA, WHATSAPP_PHONE } from "@/lib/contact";
 import CustomerInfoDialog, {
   CustomerInfo,
   getCustomerInfo,
@@ -23,6 +26,10 @@ interface CartDrawerProps {
   onClose: () => void;
 }
 
+/** Curva tipo iOS: arranca rápido y frena suave, sin rebote. */
+const EASE_OUT: [number, number, number, number] = [0.32, 0.72, 0, 1];
+const EASE_IN: [number, number, number, number] = [0.4, 0, 1, 1];
+
 export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const { cart, updateQuantity, removeFromCart, getCartTotal, getCartItemsCount, clearCart } = useCart();
 
@@ -32,6 +39,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const [isProcessingOrder, setIsProcessingOrder] = useState(false);
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
   const [showCustomerDialog, setShowCustomerDialog] = useState(false);
+  // El drawer terminó de entrar (para no abrir el diálogo encima de la animación).
+  const [drawerSettled, setDrawerSettled] = useState(false);
+  // createPortal necesita document: sólo después de montar en el cliente.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   // Cargar información del cliente al montar
   useEffect(() => {
@@ -41,25 +53,43 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     }
   }, []);
 
-  // Verificar si necesita mostrar el diálogo cuando se abre el drawer
   useEffect(() => {
-    if (isOpen && cart.length > 0 && !customerInfo) {
-      // Si hay productos en el carrito pero no hay información del cliente, mostrar diálogo
+    if (!isOpen) setDrawerSettled(false);
+  }, [isOpen]);
+
+  // Si hay productos pero no datos del cliente, pedirlos — recién cuando el
+  // drawer terminó de entrar, así no aparecen dos cosas a la vez.
+  useEffect(() => {
+    if (isOpen && drawerSettled && cart.length > 0 && !customerInfo) {
       setShowCustomerDialog(true);
     }
-  }, [isOpen, cart.length, customerInfo]);
+  }, [isOpen, drawerSettled, cart.length, customerInfo]);
 
-  // Bloquear scroll cuando el drawer está abierto
+  // Bloquear el scroll de la página mientras está abierto, compensando el
+  // ancho de la barra de scroll para que el contenido no "salte" de costado.
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+    const { body, documentElement } = document;
+    const scrollbar = window.innerWidth - documentElement.clientWidth;
+    const prevOverflow = body.style.overflow;
+    const prevPadding = body.style.paddingRight;
+    body.style.overflow = "hidden";
+    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
     return () => {
-      document.body.style.overflow = "unset";
+      body.style.overflow = prevOverflow;
+      body.style.paddingRight = prevPadding;
     };
   }, [isOpen]);
+
+  // Cerrar con Escape.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !showCustomerDialog) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose, showCustomerDialog]);
 
   // Handler para cuando se guarda la información del cliente
   const handleSaveCustomerInfo = (info: CustomerInfo) => {
@@ -188,7 +218,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       const message = generateWhatsAppMessage(orderNumber);
 
       // Abrir WhatsApp
-      window.open(`https://wa.me/5492235416600?text=${message}`, "_blank");
+      window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${message}`, "_blank");
 
       // Opcional: Limpiar carrito después de enviar
       // clearCart();
@@ -209,17 +239,37 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
         onSave={handleSaveCustomerInfo}
       />
 
-      {/* Overlay */}
+      {/* Overlay + drawer van en un portal al <body>: el Header que los
+          renderiza tiene transform (animación de entrada) y eso rompería el
+          position: fixed. */}
+      {mounted && createPortal(
+      <MotionConfig reducedMotion="user">
+      <AnimatePresence>
       {isOpen && (
-        <div
+        <motion.div
+          key="cart-overlay"
           onClick={onClose}
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.3, ease: "easeOut" } }}
+          exit={{ opacity: 0, transition: { duration: 0.25, ease: "easeIn" } }}
+          className="fixed inset-0 bg-charcoal-blue/40 backdrop-blur-[2px] z-[100]"
         />
       )}
 
-      {/* Drawer */}
       {isOpen && (
-        <div className="fixed right-0 top-0 h-screen w-full sm:w-[450px] bg-white shadow-2xl z-[101] flex flex-col">
+        <motion.aside
+          key="cart-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tu carrito"
+          initial={{ x: "100%" }}
+          animate={{ x: 0, transition: { duration: 0.45, ease: EASE_OUT } }}
+          exit={{ x: "100%", transition: { duration: 0.28, ease: EASE_IN } }}
+          onAnimationComplete={(def) => {
+            if (isOpen && typeof def === "object" && def !== null && "x" in def && def.x === 0) setDrawerSettled(true);
+          }}
+          className="fixed right-0 top-0 h-[100dvh] w-full sm:w-[450px] bg-white shadow-2xl z-[101] flex flex-col will-change-transform"
+        >
 
             {/* Header */}
             <div className="flex items-center justify-between p-6 border-b border-brand-border">
@@ -395,12 +445,13 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
                 {/* WhatsApp Checkout Button */}
                 <button
+                  {...WA_CTA}
                   onClick={handleWhatsAppCheckout}
                   disabled={isProcessingOrder}
                   className={`w-full py-4 text-white rounded-xl font-bold text-lg shadow-lg transition-all flex items-center justify-center space-x-2 ${
                     isProcessingOrder
                       ? "bg-gray-400 cursor-not-allowed"
-                      : "bg-green-600 hover:shadow-xl hover:bg-green-700"
+                      : "bg-whatsapp hover:shadow-xl hover:bg-whatsapp-hover"
                   }`}
                 >
                   {isProcessingOrder ? (
@@ -423,7 +474,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 </p>
               </div>
             )}
-        </div>
+        </motion.aside>
+      )}
+      </AnimatePresence>
+      </MotionConfig>,
+      document.body
       )}
     </>
   );

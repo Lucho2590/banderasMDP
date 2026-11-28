@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { MessageCircle } from "lucide-react";
-import { WHATSAPP_DISPLAY, waLink } from "@/lib/contact";
+import { WA_CTA, WHATSAPP_DISPLAY, waLink } from "@/lib/contact";
 
 /** Banda de cierre de la home con el CTA a WhatsApp. */
 export default function WhatsAppCTA() {
@@ -28,6 +28,7 @@ export default function WhatsAppCTA() {
 
           <a
             href={waLink("Hola, quería hacerles una consulta.")}
+            {...WA_CTA}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex flex-shrink-0 items-center justify-center self-start whitespace-nowrap rounded-full bg-whatsapp px-6 py-4 text-[15px] font-extrabold text-white transition-colors hover:bg-whatsapp-hover lg:self-auto"

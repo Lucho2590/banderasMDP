@@ -71,7 +71,12 @@ export default function CustomerInfoDialog({ open, onSave }: CustomerInfoDialogP
 
   return (
     <Dialog open={open} onOpenChange={() => {}}>
-      <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+      {/* z-[110]: se abre encima del carrito (z-[100]/[101]). */}
+      <DialogContent
+        className="z-[110] sm:max-w-md"
+        overlayClassName="z-[110]"
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle className="text-2xl">¡Hola! 👋</DialogTitle>
           <DialogDescription className="text-base">
