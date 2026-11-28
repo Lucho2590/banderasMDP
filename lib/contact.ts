@@ -1,15 +1,16 @@
 /**
  * Datos de contacto de Banderas MDP — fuente única de verdad.
  *
- * El número de WhatsApp estaba hardcodeado en 7 archivos con dos formatos
- * distintos del mismo número (`542235416600` y `5492235416600`). Este módulo
- * centraliza esos datos. Los consumen por ahora Header, Footer, Hero,
- * WhatsAppCTA y WhatsAppButton; el resto de las páginas (/tienda, /productos,
- * /contacto) sigue con sus constantes locales y queda pendiente de migrar.
+ * Todos los links de WhatsApp del sitio salen de acá (`waLink` o
+ * `WHATSAPP_PHONE`). No hardcodear el número en otros archivos.
  */
 
-/** WhatsApp en formato wa.me (sin `+` ni separadores). */
-export const WHATSAPP_PHONE = "542235416600";
+/**
+ * WhatsApp en formato wa.me (sin `+` ni separadores).
+ * Celular argentino: 54 + 9 + característica + número. El 9 es obligatorio,
+ * sin él wa.me puede no encontrar el chat.
+ */
+export const WHATSAPP_PHONE = "5492235416600";
 export const WHATSAPP_DISPLAY = "223 541 6600";
 
 /** Teléfono fijo rotativo (distinto del WhatsApp). */
@@ -29,6 +30,15 @@ export const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=10001782520
 
 /** Años de trayectoria. EDITAR si cambia. */
 export const YEARS_EXPERIENCE = 40;
+
+/**
+ * Marca un CTA de WhatsApp contextual (hero, banda de cierre, consulta de
+ * producto, checkout…). Mientras alguno esté en pantalla, el botón flotante
+ * (components/WhatsAppButton) se oculta para no duplicar el canal.
+ *
+ * Uso: <a href={waLink("...")} {...WA_CTA}>…</a>
+ */
+export const WA_CTA = { "data-wa-cta": "" } as const;
 
 /** Arma un link de WhatsApp, opcionalmente con mensaje prellenado. */
 export function waLink(text?: string): string {

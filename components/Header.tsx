@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, X, Phone, Search, Flag, ShoppingCart, MessageCircle } from "lucide-react";
+import Image from "next/image";
+import { Menu, X, Phone, Search, ShoppingCart } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCart } from "@/context/CartContext";
 import CartDrawer from "./CartDrawer";
-import { PHONE, PHONE_DISPLAY, waLink } from "@/lib/contact";
+import { PHONE, PHONE_DISPLAY } from "@/lib/contact";
 
 /**
  * "Nosotros" apunta al bloque de la home: no existe una página /nosotros.
@@ -58,15 +59,25 @@ export default function Header() {
       }`}
     >
       <div className="container mx-auto px-4 lg:px-8">
-        <div className="flex h-[68px] items-center justify-between gap-5 lg:h-[82px]">
-          {/* Logo */}
-          <Link href="/" className="group flex flex-shrink-0 items-center gap-2.5">
-            <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-sun transition-transform group-hover:scale-105 lg:h-[42px] lg:w-[42px]">
-              <Flag className="h-4 w-4 text-white lg:h-5 lg:w-5" />
-            </span>
-            <span className="text-[21px] font-extrabold tracking-[-0.04em] text-sky-reflection-600 lg:text-[26px]">
-              Banderas <span className="font-medium">MDP</span>
-            </span>
+        <div className="flex h-[68px] items-center justify-between gap-3 lg:h-[82px] lg:gap-5">
+          {/* Logo — "flota" por encima del header: la punta izquierda de la onda
+              (≈79.6% de la altura del PNG) cae justo sobre el border-bottom y el
+              resto de la onda se superpone al contenido de abajo.
+              Mobile:  top 20 + 60 * 0.796 ≈ 68 (alto del header)
+              Desktop: top 6  + 96 * 0.796 ≈ 82 (alto del header) */}
+          <Link
+            href="/"
+            aria-label="Banderas MDP — Inicio"
+            className="group relative w-[174px] flex-shrink-0 self-stretch lg:w-[279px]"
+          >
+            <Image
+              src="/brand/banderasmdp-logo.png"
+              alt="Banderas MDP"
+              width={485}
+              height={167}
+              priority
+              className="absolute left-0 top-[20px] z-10 h-[60px] w-auto max-w-none origin-left drop-shadow-[0_3px_6px_rgba(6,75,135,0.18)] transition-transform group-hover:scale-[1.03] lg:top-[6px] lg:h-[96px]"
+            />
           </Link>
 
           {/* Navegación desktop */}
@@ -108,30 +119,11 @@ export default function Header() {
               <ShoppingCart className="h-[18px] w-[18px]" />
               {cartBadge}
             </button>
-
-            <a
-              href={waLink("Hola, quería hacerles una consulta.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center rounded-full bg-whatsapp px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-whatsapp-hover"
-            >
-              <MessageCircle className="mr-1.5 h-4 w-4" />
-              WhatsApp
-            </a>
           </div>
 
           {/* Acciones mobile */}
+          {/* Sin botón de WhatsApp: el canal global es el botón flotante. */}
           <div className="flex items-center gap-1.5 lg:hidden">
-            <a
-              href={waLink("Hola, quería hacerles una consulta.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center rounded-full bg-whatsapp px-3 py-2 text-xs font-bold text-white"
-            >
-              <MessageCircle className="mr-1 h-3.5 w-3.5" />
-              WhatsApp
-            </a>
-
             <button
               onClick={() => setIsCartOpen(true)}
               className="relative rounded-lg p-2 text-brand-text-secondary transition-colors hover:bg-brand-bg-secondary"

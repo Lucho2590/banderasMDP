@@ -21,8 +21,8 @@ import CatalogFilters, {
 } from "@/components/productos/CatalogFilters";
 import CatalogCard from "@/components/productos/CatalogCard";
 import ProductDetailModal from "@/components/productos/ProductDetailModal";
+import { WA_CTA, waLink } from "@/lib/contact";
 
-const WHATSAPP_PHONE = "542235416600";
 const FILTER_GROUPS: FilterGroup[] = ["tipo", "material", "uso", "tamano"];
 
 function emptySelected(): Selected {
@@ -280,10 +280,11 @@ export default function ProductosPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
-              href={`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Hola! Quería consultar por un producto personalizado.")}`}
+              href={waLink("Hola! Quería consultar por un producto personalizado.")}
+              {...WA_CTA}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-success text-white rounded-xl hover:bg-success-hover hover:shadow-lg transition-all font-semibold"
+              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-whatsapp text-white rounded-xl hover:bg-whatsapp-hover hover:shadow-lg transition-all font-semibold"
             >
               <MessageCircle className="h-5 w-5" />
               Consultar por WhatsApp

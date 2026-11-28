@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Facebook, Instagram, Flag } from "lucide-react";
+import Image from "next/image";
+import { Facebook, Instagram } from "lucide-react";
 import { motion } from "framer-motion";
 import { productCategories } from "@/data/productCategories";
 import {
@@ -14,6 +15,7 @@ import {
   PHONE,
   PHONE_DISPLAY,
   WHATSAPP_DISPLAY,
+  WA_CTA,
   waLink,
 } from "@/lib/contact";
 
@@ -37,14 +39,15 @@ export default function Footer() {
         >
           {/* Marca */}
           <div className="col-span-2 lg:col-span-1">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-[38px] w-[38px] place-items-center rounded-full bg-sun">
-                <Flag className="h-4 w-4 text-white" />
-              </span>
-              <span className="text-[22px] font-extrabold tracking-[-0.04em] text-white">
-                Banderas <span className="font-normal">MDP</span>
-              </span>
-            </div>
+            <Link href="/" className="inline-block" aria-label="Banderas MDP — Inicio">
+              <Image
+                src="/brand/banderasmdp-logo.png"
+                alt="Banderas MDP"
+                width={485}
+                height={167}
+                className="h-[64px] w-auto"
+              />
+            </Link>
             <p className="mt-3 text-sm text-sky-reflection-200">
               Fabricación propia · Mar del Plata
             </p>
@@ -106,6 +109,7 @@ export default function Footer() {
               <li>
                 <a
                   href={waLink()}
+                  {...WA_CTA}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block py-[3px] transition-colors hover:text-white"

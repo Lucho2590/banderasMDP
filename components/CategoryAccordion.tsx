@@ -5,12 +5,11 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, MessageCircle, Ruler, Tag } from "lucide-react";
 import type { ProductCategory } from "@/data/productCategories";
-
-const WHATSAPP_PHONE = "542235416600";
+import { WA_CTA, waLink } from "@/lib/contact";
 
 function buildWhatsAppLink(categoryName: string, itemName: string) {
   const text = `Hola! Quería consultar por ${itemName} (${categoryName}).`;
-  return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(text)}`;
+  return waLink(text);
 }
 
 type Props = {
@@ -171,9 +170,10 @@ export default function CategoryAccordion({ category, isOpen, onToggle, index, i
 
                         <a
                           href={buildWhatsAppLink(category.name, item.name)}
+                          {...WA_CTA}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-auto inline-flex items-center justify-center gap-1.5 px-2.5 py-2 bg-sky-reflection text-white rounded-lg text-xs md:text-sm font-semibold hover:bg-sky-reflection-600 hover:shadow-md transition-all"
+                          className="mt-auto inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs md:text-sm font-semibold border-[1.5px] border-sky-reflection-600 bg-white text-sky-reflection-600 transition-colors hover:bg-sky-reflection-50"
                         >
                           <MessageCircle className="h-3.5 w-3.5 md:h-4 md:w-4" />
                           Consultar

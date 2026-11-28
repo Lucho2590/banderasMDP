@@ -1,9 +1,10 @@
 "use client";
 
-import { Search, X, ChevronDown, ArrowUpDown } from "lucide-react";
+import { Search, X, ArrowUpDown } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTopProducts, useProducts, useCategories } from "@/lib/useFirestore";
 import ProductCard from "@/components/ProductCard";
+import { DropdownSelect } from "@/components/ui/dropdown-select";
 import ProductCardSkeleton, { CarouselSkeleton } from "@/components/ProductCardSkeleton";
 import ProductCarouselNetflix from "@/components/ProductCarouselNetflix";
 import { useState, useMemo, useEffect } from "react";
@@ -21,6 +22,9 @@ const sortOptions: { value: SortOption; label: string }[] = [
   { value: 'best_sellers', label: 'Más vendidos' },
   { value: 'newest', label: 'Más nuevos' },
 ];
+
+/** Valor interno de "Todas" en el desplegable (Radix no admite value=""). */
+const ALL_CATEGORIES = "__all__";
 
 // Función para obtener el precio numérico de un producto
 function getProductPrice(product: TProduct): number {
@@ -233,20 +237,16 @@ export default function TiendaPage() {
                 <label className="block text-sm font-semibold text-brand-text-secondary mb-2 px-1">
                   Filtrar por categoría
                 </label>
-                <div className="relative">
-                  <select
-                    value={selectedCategoryName || ""}
-                    onChange={(e) => setSelectedCategoryName(e.target.value || null)}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-brand-border focus:border-sky-reflection focus:outline-none text-brand-text-primary bg-white font-semibold shadow-md hover:shadow-lg transition-all appearance-none cursor-pointer text-sm"
-                  >
-                    {categoryButtons.map((category) => (
-                      <option key={category.name || "all"} value={category.name || ""}>
-                        {category.label} ({getCategoryCount(category.name)})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-brand-text-tertiary pointer-events-none" />
-                </div>
+                <DropdownSelect
+                  aria-label="Filtrar por categoría"
+                  value={selectedCategoryName ?? ALL_CATEGORIES}
+                  onValueChange={(v) => setSelectedCategoryName(v === ALL_CATEGORIES ? null : v)}
+                  options={categoryButtons.map((category) => ({
+                    value: category.name ?? ALL_CATEGORIES,
+                    label: category.label,
+                    count: getCategoryCount(category.name),
+                  }))}
+                />
               </div>
 
               {/* Ordenamiento móvil */}
@@ -254,20 +254,13 @@ export default function TiendaPage() {
                 <label className="block text-sm font-semibold text-brand-text-secondary mb-2 px-1">
                   Ordenar por
                 </label>
-                <div className="relative">
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortOption)}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-brand-border focus:border-sky-reflection focus:outline-none text-brand-text-primary bg-white font-semibold shadow-md hover:shadow-lg transition-all appearance-none cursor-pointer text-sm"
-                  >
-                    {sortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ArrowUpDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-brand-text-tertiary pointer-events-none" />
-                </div>
+                <DropdownSelect
+                  aria-label="Ordenar por"
+                  value={sortBy}
+                  onValueChange={setSortBy}
+                  options={sortOptions}
+                  icon={<ArrowUpDown className="h-4 w-4" />}
+                />
               </div>
 
               {/* Indicador de filtros activos (mobile) */}
@@ -344,21 +337,16 @@ export default function TiendaPage() {
 
             {/* Desktop: Ordenamiento */}
             <div className="hidden md:flex justify-center mb-10">
-              <div className="inline-flex items-center gap-3 bg-white px-4 py-2 rounded-xl border border-brand-border shadow-sm">
-                <ArrowUpDown className="w-4 h-4 text-brand-text-tertiary" />
-                <span className="text-sm text-brand-text-secondary">Ordenar por:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="bg-transparent font-semibold text-brand-text-primary focus:outline-none cursor-pointer text-sm"
-                >
-                  {sortOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <DropdownSelect
+                aria-label="Ordenar por"
+                value={sortBy}
+                onValueChange={setSortBy}
+                options={sortOptions}
+                icon={<ArrowUpDown className="h-4 w-4" />}
+                prefix="Ordenar por:"
+                align="center"
+                className="w-auto min-w-[300px] border py-2.5"
+              />
             </div>
 
             {/* Header con contador de resultados */}

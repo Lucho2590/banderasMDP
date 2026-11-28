@@ -202,12 +202,15 @@ export default function ProductCard({ product, featured = false, index = 0 }: Pr
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.5, delay: index * 0.005 }}
-      className="group relative"
+      className="group relative h-full"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Card Container - altura automática, compacto en mobile */}
-      <div className="relative bg-white rounded-lg md:rounded-2xl overflow-hidden border border-brand-border shadow-md hover:shadow-xl transition-all duration-300 group-hover:-translate-y-2 min-h-[240px] md:min-h-[420px] flex flex-col">
+      {/* Card Container — todas las cards miden lo mismo: ocupa el alto de la
+          celda de la grilla (h-full) y cada bloque de texto reserva un alto fijo
+          (nombre 2 renglones, línea "Desde:", descripción 2 renglones), así no
+          varía según el producto. */}
+      <div className="relative bg-white rounded-lg md:rounded-2xl overflow-hidden border border-brand-border shadow-md hover:shadow-xl transition-all duration-300 group-hover:-translate-y-2 h-full flex flex-col">
         {/* Glow effect on hover */}
         <div className="absolute inset-0 bg-gradient-to-br from-sky-reflection/0 to-sky-reflection/0 group-hover:from-sky-reflection/5 group-hover:to-sky-reflection/10 transition-all duration-500 pointer-events-none rounded-2xl"></div>
 
@@ -287,32 +290,29 @@ export default function ProductCard({ product, featured = false, index = 0 }: Pr
           {/* Contenido que puede crecer */}
           <div className="flex-1">
             {/* Product Name - tipografía mejorada */}
-            <h3 className="text-xs md:text-base lg:text-lg font-bold text-brand-text-primary mb-1 md:mb-2 line-clamp-2 group-hover:text-sky-reflection-600 transition-colors leading-tight">
+            <h3 className="text-xs/tight md:text-base/tight lg:text-lg/tight font-bold text-brand-text-primary mb-1 md:mb-2 line-clamp-2 min-h-[2.5em] group-hover:text-sky-reflection-600 transition-colors">
               {product.name}
             </h3>
 
             {/* Price - ahora antes de la descripción */}
             <div className="mb-1.5 md:mb-3">
-              {product.hasVariants && product.variants.length > 1 ? (
-                <div>
-                  <p className="text-[9px] md:text-xs text-brand-text-secondary mb-0.5">Desde:</p>
-                  <p className="text-base md:text-xl lg:text-2xl font-bold text-sky-reflection-600">
-                    ${typeof displayPrice === 'number' ? displayPrice.toLocaleString('es-AR') : displayPrice}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-base md:text-xl lg:text-2xl font-bold text-sky-reflection-600">
-                  ${typeof displayPrice === 'number' ? displayPrice.toLocaleString('es-AR') : displayPrice}
-                </p>
-              )}
+              <p
+                className={`text-[9px] md:text-xs text-brand-text-secondary mb-0.5 ${
+                  product.hasVariants && product.variants.length > 1 ? "" : "invisible"
+                }`}
+                aria-hidden={!(product.hasVariants && product.variants.length > 1)}
+              >
+                Desde:
+              </p>
+              <p className="text-base md:text-xl lg:text-2xl font-bold text-sky-reflection-600">
+                ${typeof displayPrice === 'number' ? displayPrice.toLocaleString('es-AR') : displayPrice}
+              </p>
             </div>
 
             {/* Description - oculta en mobile para cards compactas */}
-            {product.description && (
-              <p className="hidden md:block text-sm text-brand-text-secondary mb-4 line-clamp-2 leading-relaxed">
-                {product.description}
-              </p>
-            )}
+            <p className="hidden md:line-clamp-2 text-sm text-brand-text-secondary mb-4 min-h-[3.25em] leading-relaxed">
+              {product.description}
+            </p>
           </div>
 
           {/* Action Buttons - 3 iconos compactos */}
