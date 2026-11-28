@@ -97,11 +97,11 @@ export default function ProductDetailPage() {
             Lo sentimos, el producto que buscás no existe o ya no está disponible.
           </p>
           <Link
-            href="/productos"
+            href="/tienda"
             className="inline-flex items-center space-x-2 px-6 py-3 bg-sky-reflection text-white rounded-xl hover:bg-sky-reflection-600 transition-all font-semibold"
           >
             <ArrowLeft className="h-5 w-5" />
-            <span>Volver a Productos</span>
+            <span>Volver a la tienda</span>
           </Link>
         </div>
       </div>

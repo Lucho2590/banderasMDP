@@ -2,96 +2,120 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { motion } from "framer-motion";
-import { WA_CTA, waLink } from "@/lib/contact";
+import { YEARS_EXPERIENCE } from "@/lib/contact";
+
+const checks = ["Fabricación propia", "Envíos a todo el país", "Compra segura"];
 
 /**
- * Hero principal de la homepage: texto a la izquierda + fotografía a la derecha.
+ * Hero institucional: copy + CTAs a la izquierda, dos fotos a la derecha.
  *
- * NOTA DE IMAGEN: el panel derecho usa una foto de producto como PLACEHOLDER de
- * baja resolución (400px de ancho). Reemplazar `/productos/banderas-flameo.jpg`
- * por una FOTO REAL de bandera argentina flameando, apaisada y de alta
- * resolución (mínimo 1920px de ancho), y quitar el marcador de muestra.
+ * NOTA DE IMÁGENES: son fotos de producto de baja resolución (400px). Reemplazar
+ * por fotos propias del taller / productos en alta (mínimo 1200px de ancho).
  */
 export default function Hero() {
   return (
-    <section className="relative w-full overflow-hidden gradient-hero-light">
-      <div className="container mx-auto px-4 lg:px-8">
-        <div className="grid items-center gap-8 pt-14 md:grid-cols-[0.9fr_1.1fr] md:pt-0 lg:min-h-[560px]">
-          {/* Columna de texto */}
-          <div className="md:py-12 lg:py-16">
-            <motion.p
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-reflection-600"
-            >
-              Banderas, estandartes y accesorios
-            </motion.p>
+    <section className="bg-gradient-to-b from-white to-brand-bg-secondary">
+      <div className="container mx-auto grid items-center gap-10 px-4 pb-14 pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-8 lg:pb-[70px] lg:pt-14">
+        <div>
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="flex items-center gap-2.5 text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-sky-reflection-600"
+          >
+            <span className="h-[3px] w-[22px] rounded-full bg-sun" />
+            Fábrica de banderas · Mar del Plata
+          </motion.p>
 
-            <motion.h1
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.05 }}
-              className="mt-4 max-w-[620px] font-sans text-[clamp(2.625rem,5vw,4.25rem)] font-extrabold leading-[0.98] tracking-[-0.04em] text-brand-text-primary"
-            >
-              Fabricación propia en Mar del Plata
-            </motion.h1>
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.05 }}
+            className="mt-4 max-w-[600px] font-display text-[clamp(1.95rem,4.2vw,3rem)] font-extrabold leading-[1.05] tracking-[-0.03em] text-brand-text-primary"
+          >
+            Banderas oficiales e institucionales, hechas en nuestro taller.
+          </motion.h1>
 
-            <motion.p
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.15 }}
-              className="mt-5 text-base text-brand-text-secondary md:text-lg"
-            >
-              Calidad · Variedad · Envíos a todo el país
-            </motion.p>
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.12 }}
+            className="mt-4 max-w-[520px] text-base leading-relaxed text-brand-text-secondary md:text-[17.5px]"
+          >
+            Comprá online lo que tenemos en stock o pedinos un presupuesto para tu escuela,
+            municipio, club o empresa.
+          </motion.p>
 
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.25 }}
-              className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap"
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="mt-7 flex flex-col gap-3 sm:flex-row"
+          >
+            <Link
+              href="/contacto"
+              className="group inline-flex h-[52px] items-center justify-center gap-2 rounded-xl bg-sky-reflection-600 px-6 text-[15px] font-bold text-white transition-colors hover:bg-sky-reflection-700"
             >
-              <Link
-                href="/productos"
-                className="group inline-flex items-center justify-center rounded-full bg-sky-reflection-600 px-7 py-4 text-[15px] font-extrabold text-white transition-colors hover:bg-sky-reflection-700"
-              >
-                Ver productos
-                <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
-              </Link>
-              <a
-                href={waLink("Hola, quería hacerles una consulta.")}
-                {...WA_CTA}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center rounded-full border-[1.5px] border-sky-reflection-600 bg-white px-7 py-4 text-[15px] font-extrabold text-sky-reflection-600 transition-colors hover:bg-sky-reflection-50"
-              >
-                <MessageCircle className="mr-2 h-5 w-5" />
-                Consultar por WhatsApp
-              </a>
-            </motion.div>
-          </div>
+              Pedir presupuesto
+              <ArrowRight className="h-[18px] w-[18px] transition-transform group-hover:translate-x-1" />
+            </Link>
+            <Link
+              href="/tienda"
+              className="inline-flex h-[52px] items-center justify-center rounded-xl border-[1.5px] border-sky-reflection-200 bg-white px-6 text-[15px] font-bold text-sky-reflection-600 transition-colors hover:border-sky-reflection-600"
+            >
+              Ir a la tienda
+            </Link>
+          </motion.div>
 
-          {/* Panel de imagen - PLACEHOLDER (reemplazar por foto real en alta) */}
-          <div className="relative h-[290px] w-full overflow-hidden rounded-t-[22px] shadow-hero-panel md:h-[380px] md:rounded-l-[28px] md:rounded-tr-none lg:h-[470px]">
+          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] font-semibold text-brand-text-primary">
+            {checks.map((c) => (
+              <li key={c} className="flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-whatsapp" strokeWidth={2.5} />
+                {c}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Fotos */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.1 }}
+          className="relative grid h-[260px] grid-cols-[1fr_0.62fr] gap-3 sm:h-[340px] lg:h-[400px] lg:gap-3.5"
+        >
+          <figure className="relative overflow-hidden rounded-2xl shadow-hero-panel">
             <Image
-              src="/productos/banderas-flameo.jpg"
-              alt="Bandera argentina flameando"
+              src="/productos/ceremonia/argentina-bonaerense.jpg"
+              alt="Bandera de ceremonia con sol bordado"
               fill
               priority
-              quality={90}
-              sizes="(max-width: 768px) 100vw, 55vw"
+              sizes="(max-width: 1024px) 60vw, 30vw"
               className="object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-sky-reflection-600/15" />
-            {/* Marcador de placeholder (quitar al cargar la foto real) */}
-            <span className="absolute right-3 top-3 rounded-md bg-brand-text-primary/45 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm">
-              Imagen de muestra · reemplazar por foto real
+          </figure>
+          <figure className="relative mt-10 overflow-hidden rounded-2xl shadow-hero-panel lg:mt-[70px]">
+            <Image
+              src="/productos/ceremonia/bandas.jpg"
+              alt="Banda con flecos dorados"
+              fill
+              sizes="(max-width: 1024px) 40vw, 20vw"
+              className="object-cover"
+            />
+          </figure>
+          <div className="absolute -bottom-4 left-3 flex items-center gap-3 rounded-2xl border-l-4 border-sun bg-white px-4 py-3 shadow-[0_18px_40px_-16px_rgba(11,31,51,0.35)] lg:-left-6 lg:bottom-7">
+            <b className="font-display text-[28px] font-extrabold tracking-[-0.04em] text-sky-reflection-600">
+              +{YEARS_EXPERIENCE}
+            </b>
+            <span className="text-[12.5px] font-semibold leading-tight text-brand-text-primary">
+              años de
+              <br />
+              trayectoria
             </span>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );
