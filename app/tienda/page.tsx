@@ -1,441 +1,462 @@
 "use client";
 
-import { Search, X, ArrowUpDown } from "lucide-react";
-import { motion } from "framer-motion";
-import { useTopProducts, useProducts, useCategories } from "@/lib/useFirestore";
-import ProductCard from "@/components/ProductCard";
+import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, ArrowUpDown, ChevronRight, PackageSearch, SlidersHorizontal, X } from "lucide-react";
+import ProductCard, { type ProductBadge } from "@/components/ProductCard";
+import ProductCardSkeleton from "@/components/ProductCardSkeleton";
+import ShopFilters, { type PriceBounds } from "@/components/tienda/ShopFilters";
+import CategoryThumb from "@/components/CategoryThumb";
 import { DropdownSelect } from "@/components/ui/dropdown-select";
-import ProductCardSkeleton, { CarouselSkeleton } from "@/components/ProductCardSkeleton";
-import ProductCarouselNetflix from "@/components/ProductCarouselNetflix";
-import { useState, useMemo, useEffect } from "react";
 import { trackSearch, trackSelectCategory } from "@/lib/analytics";
 import { trackSearchQuery } from "@/lib/analyticsHelpers";
-import { TProduct } from "@/types/product";
+import { getProductPrice, isAvailable, isMadeToOrder, useShopCategories } from "@/lib/shop";
 
-// Opciones de ordenamiento
-type SortOption = 'relevance' | 'price_asc' | 'price_desc' | 'best_sellers' | 'newest';
+/** Orden: el valor es el que va en la URL (?orden=…). */
+type SortOption = "relevancia" | "precio-asc" | "precio-desc" | "mas-vendidos" | "nuevos";
 
 const sortOptions: { value: SortOption; label: string }[] = [
-  { value: 'relevance', label: 'Relevancia' },
-  { value: 'price_asc', label: 'Precio: menor a mayor' },
-  { value: 'price_desc', label: 'Precio: mayor a menor' },
-  { value: 'best_sellers', label: 'Más vendidos' },
-  { value: 'newest', label: 'Más nuevos' },
+  { value: "relevancia", label: "Relevancia" },
+  { value: "mas-vendidos", label: "Más vendidos" },
+  { value: "nuevos", label: "Más nuevos" },
+  { value: "precio-asc", label: "Precio: menor a mayor" },
+  { value: "precio-desc", label: "Precio: mayor a menor" },
 ];
+const isSort = (v: string | null): v is SortOption => sortOptions.some((o) => o.value === v);
 
-/** Valor interno de "Todas" en el desplegable (Radix no admite value=""). */
-const ALL_CATEGORIES = "__all__";
+const PAGE_SIZE = 12;
+/** Cuántos productos llevan la etiqueta "Más vendido". */
+const TOP_SELLERS = 3;
 
-// Función para obtener el precio numérico de un producto
-function getProductPrice(product: TProduct): number {
-  if (product.hasVariants && product.variants.length > 0) {
-    const price = product.variants[0].price;
-    return typeof price === 'number' ? price : parseFloat(price) || 0;
-  }
-  return typeof product.price === 'number' ? product.price : parseFloat(product.price as string) || 0;
-}
+const normalize = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 export default function TiendaPage() {
-  // Traer los top 5 productos más vendidos para el carrousel
-  const { topProducts, loading: loadingTop, error: errorTop } = useTopProducts(5);
+  // useSearchParams necesita un Suspense para que la página se pueda prerenderizar.
+  return (
+    <Suspense fallback={<TiendaSkeleton />}>
+      <Tienda />
+    </Suspense>
+  );
+}
 
-  // Traer TODOS los productos con ecommerce=true
-  const { products: allProducts, loading: loadingAll, error: errorAll } = useProducts();
+function Tienda() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { categories, products, madeToOrderIds, loading } = useShopCategories();
 
-  // Traer categorías desde Firebase (para matchear IDs con nombres)
-  const { categories: firebaseCategories, loading: loadingCategories } = useCategories();
+  // ---- Estado que vive en la URL (compartible) ----
+  const categoryParam = params.get("categoria");
+  const searchTerm = params.get("q")?.trim() ?? "";
+  const sortParam = params.get("orden");
+  const sortBy: SortOption = isSort(sortParam) ? sortParam : "relevancia";
+  const activeCategory = categories.find((c) => c.slug === categoryParam) ?? null;
 
-  const loading = loadingTop || loadingAll || loadingCategories;
-  const error = errorTop || errorAll;
+  const setParam = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(updates)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
-  // Estados para búsqueda, filtros y ordenamiento
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategoryName, setSelectedCategoryName] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortOption>('relevance');
+  // ---- Estado local (filtros finos) ----
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [price, setPrice] = useState<[number, number] | null>(null);
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Calcular cantidad de productos por categoría
-  const categoryProductCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: allProducts.length };
+  // Productos de la categoría y búsqueda activas (antes de precio y stock).
+  const baseProducts = useMemo(() => {
+    let list = products;
+    if (activeCategory) list = list.filter((p) => p.categories?.includes(activeCategory.id));
+    if (searchTerm) {
+      const q = normalize(searchTerm);
+      list = list.filter((p) => normalize(`${p.name} ${p.description ?? ""}`).includes(q));
+    }
+    return list;
+  }, [products, activeCategory, searchTerm]);
 
-    firebaseCategories.forEach(category => {
-      const count = allProducts.filter(product =>
-        product.categories && product.categories.includes(category.id)
-      ).length;
-      counts[category.name.toLowerCase()] = count;
+  const bounds = useMemo<PriceBounds>(() => {
+    const prices = baseProducts.map(getProductPrice).filter((n) => n > 0);
+    if (!prices.length) return { min: 0, max: 0 };
+    return { min: Math.min(...prices), max: Math.max(...prices) };
+  }, [baseProducts]);
+
+  // Al cambiar de categoría o búsqueda, el rango de precio y la paginación vuelven a cero.
+  useEffect(() => {
+    setPrice(null);
+    setVisible(PAGE_SIZE);
+  }, [categoryParam, searchTerm]);
+
+  const priceRange: [number, number] = price ?? [bounds.min, bounds.max];
+
+  const filtered = useMemo(() => {
+    let list = baseProducts;
+    if (price) list = list.filter((p) => {
+      const v = getProductPrice(p);
+      return v >= price[0] && v <= price[1];
     });
+    if (onlyInStock) list = list.filter((p) => isAvailable(p, madeToOrderIds));
 
-    return counts;
-  }, [allProducts, firebaseCategories]);
-
-  // Botones de categorías con contadores
-  const categoryButtons = [
-    { name: null, label: "Todas" },
-    { name: "Argentinas", label: "Argentinas" },
-    { name: "Bonaerenses", label: "Bonaerenses" },
-    { name: "Banderas varias", label: "Banderas varias" },
-    { name: "Varios", label: "Varios" },
-    { name: "Fútbol", label: "Fútbol" },
-  ];
-
-  // Helper para obtener el contador de una categoría
-  const getCategoryCount = (categoryName: string | null): number => {
-    if (categoryName === null) return categoryProductCounts.all || 0;
-    return categoryProductCounts[categoryName.toLowerCase()] || 0;
-  };
-
-  // Filtrar y ordenar productos
-  const filteredProducts = useMemo(() => {
-    let filtered = [...allProducts];
-
-    // Filtro por categoría
-    if (selectedCategoryName && firebaseCategories.length > 0) {
-      const selectedCategory = firebaseCategories.find(
-        (cat) => cat.name.toLowerCase() === selectedCategoryName.toLowerCase()
-      );
-
-      if (selectedCategory) {
-        filtered = filtered.filter((product) => {
-          if (!product.categories || product.categories.length === 0) {
-            return false;
-          }
-          return product.categories.includes(selectedCategory.id);
-        });
-      }
-    }
-
-    // Filtro por búsqueda
-    if (searchTerm.trim()) {
-      const search = searchTerm.toLowerCase();
-      filtered = filtered.filter((product) =>
-        product.name.toLowerCase().includes(search) ||
-        (product.description && product.description.toLowerCase().includes(search))
-      );
-    }
-
-    // Ordenamiento
+    const sorted = [...list];
     switch (sortBy) {
-      case 'price_asc':
-        filtered.sort((a, b) => getProductPrice(a) - getProductPrice(b));
+      case "relevancia":
+        // Primero lo que se puede comprar y se ve bien: con foto y con stock
+        // (o a pedido).
+        // `sort` es estable, así que dentro de cada grupo se mantiene el orden
+        // de Firestore (más nuevos primero).
+        sorted.sort(
+          (a, b) =>
+            Number(!!b.imageUrls?.[0]) - Number(!!a.imageUrls?.[0]) ||
+            Number(isAvailable(b, madeToOrderIds)) - Number(isAvailable(a, madeToOrderIds))
+        );
         break;
-      case 'price_desc':
-        filtered.sort((a, b) => getProductPrice(b) - getProductPrice(a));
+      case "precio-asc":
+        sorted.sort((a, b) => getProductPrice(a) - getProductPrice(b));
         break;
-      case 'best_sellers':
-        filtered.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
+      case "precio-desc":
+        sorted.sort((a, b) => getProductPrice(b) - getProductPrice(a));
         break;
-      case 'newest':
-        filtered.sort((a, b) => {
-          const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-          return dateB - dateA;
-        });
+      case "mas-vendidos":
+        sorted.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
         break;
-      case 'relevance':
-      default:
-        // Mantener el orden original (por relevancia/default de Firebase)
+      case "nuevos":
+        sorted.sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
         break;
     }
+    return sorted;
+  }, [baseProducts, price, onlyInStock, sortBy, madeToOrderIds]);
 
-    return filtered;
-  }, [allProducts, selectedCategoryName, searchTerm, firebaseCategories, sortBy]);
+  // "Más vendido": los N con más ventas de toda la tienda.
+  const topSellerIds = useMemo(
+    () =>
+      new Set(
+        [...products]
+          .filter((p) => (p.salesCount || 0) > 0)
+          .sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0))
+          .slice(0, TOP_SELLERS)
+          .map((p) => p.id)
+      ),
+    [products]
+  );
+  const categoryNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
-  // Limpiar todos los filtros
-  const clearAllFilters = () => {
-    setSearchTerm("");
-    setSelectedCategoryName(null);
-    setSortBy('relevance');
+  const hasFineFilters = onlyInStock || price !== null;
+  const hasActiveFilters = hasFineFilters || !!activeCategory || !!searchTerm;
+  const clearAll = () => {
+    setOnlyInStock(false);
+    setPrice(null);
+    setParam({ categoria: null, q: null });
   };
 
-  // ==========================================
-  // ANALYTICS TRACKING
-  // ==========================================
-
-  // Track búsqueda (con debounce de 1 segundo)
+  // ---- Analytics ----
   useEffect(() => {
-    if (!searchTerm.trim()) return;
+    if (!searchTerm || loading) return;
+    const t = setTimeout(() => {
+      trackSearch(searchTerm, filtered.length);
+      trackSearchQuery(searchTerm, filtered.length, "tienda");
+    }, 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm, loading]);
 
-    const timer = setTimeout(() => {
-      // Firebase Analytics
-      trackSearch(searchTerm, filteredProducts.length);
-
-      // Firestore Analytics para dashboard
-      trackSearchQuery(searchTerm, filteredProducts.length, "tienda");
-    }, 1000); // Esperar 1 segundo después de que el usuario deje de escribir
-
-    return () => clearTimeout(timer);
-  }, [searchTerm, filteredProducts.length]);
-
-  // Track selección de categoría
   useEffect(() => {
-    if (selectedCategoryName) {
-      const selectedCategory = firebaseCategories.find(
-        (cat) => cat.name.toLowerCase() === selectedCategoryName.toLowerCase()
-      );
-      trackSelectCategory(selectedCategoryName, selectedCategory?.id);
-    }
-  }, [selectedCategoryName, firebaseCategories]);
+    if (activeCategory) trackSelectCategory(activeCategory.name, activeCategory.id);
+  }, [activeCategory]);
+
+  // Bloquear scroll con el panel de filtros (mobile) abierto.
+  useEffect(() => {
+    if (!filtersOpen) return;
+    // Se bloquea <html> (no <body>): ver la nota en app/globals.css.
+    const html = document.documentElement;
+    const prev = html.style.overflowY;
+    html.style.overflowY = "hidden";
+    return () => {
+      html.style.overflowY = prev;
+    };
+  }, [filtersOpen]);
+
+  if (loading) return <TiendaSkeleton />;
+
+  const title = searchTerm ? `Resultados para “${searchTerm}”` : activeCategory?.name ?? "Tienda";
+  const renderFilters = (onClose?: () => void) => (
+    <ShopFilters
+      onClose={onClose}
+      categories={categories}
+      totalCount={products.length}
+      activeSlug={activeCategory?.slug ?? null}
+      onCategory={(slug) => setParam({ categoria: slug })}
+      bounds={bounds}
+      price={priceRange}
+      onPrice={setPrice}
+      onlyInStock={onlyInStock}
+      onOnlyInStock={setOnlyInStock}
+      onClear={clearAll}
+      hasActiveFilters={hasActiveFilters}
+    />
+  );
 
   return (
-    <div className="min-h-screen">
-      {/* OPCIÓN 2: Hero con imagen de fondo
-      {!loadingTop && topProducts.length > 0 && (
-        <>
-          <div className="bg-brand-bg-secondary py-3 text-center">
-            <p className="text-sm font-semibold text-brand-text-secondary">OPCIÓN 2: Hero con Imagen de Fondo</p>
+    <div className="min-h-screen bg-white">
+      {/* Cabecera */}
+      <section className="border-b border-brand-border bg-gradient-to-b from-brand-bg-secondary to-white pt-6 lg:pt-7">
+        <div className="container mx-auto px-4 lg:px-8">
+          <nav aria-label="Ruta" className="flex flex-wrap items-center gap-1.5 text-[13px] text-brand-text-tertiary">
+            <Link href="/" className="hover:text-sky-reflection-600">Inicio</Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            {activeCategory || searchTerm ? (
+              <>
+                <Link href="/tienda" className="hover:text-sky-reflection-600">Tienda</Link>
+                <ChevronRight className="h-3.5 w-3.5" />
+                <span className="font-semibold text-brand-text-primary">{activeCategory?.name ?? "Búsqueda"}</span>
+              </>
+            ) : (
+              <span className="font-semibold text-brand-text-primary">Tienda</span>
+            )}
+          </nav>
+
+          <h1 className="mt-2.5 font-display text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-brand-text-primary lg:text-[34px]">
+            {title}
+          </h1>
+          <p className="mt-1 text-[15px] text-brand-text-secondary">
+            {activeCategory
+              ? `Productos de la línea ${activeCategory.name}. Envíos a todo el país.`
+              : "Comprá online lo que tenemos en stock. Envíos a todo el país."}
+          </p>
+
+          {/* Chips de categoría */}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-4 pt-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
+            <CategoryChip label="Todas" active={!activeCategory} onClick={() => setParam({ categoria: null })} />
+            {categories.map((c) => (
+              <CategoryChip
+                key={c.id}
+                label={c.name}
+                cover={c.cover}
+                active={activeCategory?.id === c.id}
+                onClick={() => setParam({ categoria: c.slug })}
+              />
+            ))}
           </div>
-          <ProductCarouselHero products={topProducts} />
-        </>
-      )} */}
+        </div>
+      </section>
 
-      {/* OPCIÓN 3: Estilo Netflix (scroll horizontal) */}
-      {loadingTop ? (
-        <section className="py-8 md:py-12 bg-gradient-to-br from-charcoal-blue to-charcoal-blue/90 relative overflow-hidden">
-          <div className="container mx-auto px-4 md:px-8">
-            <div className="flex items-center space-x-3 mb-6 md:mb-8">
-              <div>
-                <div className="h-8 md:h-10 bg-white/20 rounded-lg w-64 mb-2 animate-pulse" />
-                <div className="h-4 bg-white/10 rounded w-32 animate-pulse" />
-              </div>
-            </div>
-            <CarouselSkeleton count={4} />
-          </div>
-        </section>
-      ) : topProducts.length > 0 ? (
-        <ProductCarouselNetflix products={topProducts} />
-      ) : null}
+      <section className="pb-16 pt-6 lg:pb-20 lg:pt-8">
+        <div className="container mx-auto grid grid-cols-1 items-start gap-7 px-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
+          {/* Filtros (desktop) */}
+          <aside className="sticky top-[150px] hidden rounded-2xl border border-brand-border bg-white p-[18px] lg:block">
+            {renderFilters()}
+          </aside>
 
-      {/* Barra de Búsqueda y Filtros */}
-      {!loadingAll && allProducts.length > 0 && (
-        <section className="py-8 md:py-12 bg-gradient-to-b from-brand-bg-primary to-brand-bg-secondary">
-          <div className="container mx-auto px-3 md:px-4 lg:px-8">
-            {/* Barra de búsqueda */}
-            <div className="max-w-2xl mx-auto mb-6 md:mb-8">
-              <div className="relative">
-                <Search className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 h-4 md:h-5 w-4 md:w-5 text-brand-text-tertiary" />
-                <input
-                  type="text"
-                  placeholder="Buscar productos..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 md:pl-12 pr-10 md:pr-12 py-3 md:py-4 rounded-xl border-2 border-brand-border focus:border-sky-reflection focus:outline-none text-sm md:text-base text-brand-text-primary placeholder:text-brand-text-tertiary transition-colors"
-                />
-                {searchTerm && (
-                  <button
-                    onClick={() => setSearchTerm("")}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-text-tertiary hover:text-brand-text-primary transition-colors"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Mobile: Filtros y ordenamiento */}
-            <div className="md:hidden space-y-4 mb-6">
-              {/* Filtro por categoría */}
-              <div>
-                <label className="block text-sm font-semibold text-brand-text-secondary mb-2 px-1">
-                  Filtrar por categoría
-                </label>
-                <DropdownSelect
-                  aria-label="Filtrar por categoría"
-                  value={selectedCategoryName ?? ALL_CATEGORIES}
-                  onValueChange={(v) => setSelectedCategoryName(v === ALL_CATEGORIES ? null : v)}
-                  options={categoryButtons.map((category) => ({
-                    value: category.name ?? ALL_CATEGORIES,
-                    label: category.label,
-                    count: getCategoryCount(category.name),
-                  }))}
-                />
-              </div>
-
-              {/* Ordenamiento móvil */}
-              <div>
-                <label className="block text-sm font-semibold text-brand-text-secondary mb-2 px-1">
-                  Ordenar por
-                </label>
+          <div>
+            {/* Barra de resultados */}
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm font-semibold text-brand-text-primary">
+                {filtered.length} {filtered.length === 1 ? "producto" : "productos"}
+              </p>
+              <div className="flex min-w-0 gap-2.5">
+                <button
+                  onClick={() => setFiltersOpen(true)}
+                  className="flex h-[42px] flex-shrink-0 items-center gap-2 rounded-xl border-[1.5px] border-brand-border bg-white px-3.5 text-[13.5px] font-bold text-brand-text-primary lg:hidden"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Filtros
+                  {hasFineFilters && <span className="h-2 w-2 rounded-full bg-sky-reflection-600" />}
+                </button>
                 <DropdownSelect
                   aria-label="Ordenar por"
                   value={sortBy}
-                  onValueChange={setSortBy}
+                  onValueChange={(v) => setParam({ orden: v === "relevancia" ? null : v })}
                   options={sortOptions}
                   icon={<ArrowUpDown className="h-4 w-4" />}
+                  prefix="Ordenar:"
+                  align="end"
+                  className="h-[42px] min-w-0 flex-1 border-[1.5px] py-0 sm:w-[270px] sm:flex-none"
                 />
               </div>
-
-              {/* Indicador de filtros activos (mobile) */}
-              {(selectedCategoryName || searchTerm || sortBy !== 'relevance') && (
-                <div className="flex flex-wrap gap-2 items-center">
-                  {selectedCategoryName && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-reflection/10 text-sky-reflection-600 rounded-full text-xs font-semibold">
-                      {selectedCategoryName}
-                      <button
-                        onClick={() => setSelectedCategoryName(null)}
-                        className="hover:bg-sky-reflection/20 rounded-full p-0.5 transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  )}
-                  {searchTerm && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-reflection/10 text-sky-reflection-600 rounded-full text-xs font-semibold">
-                      &quot;{searchTerm}&quot;
-                      <button
-                        onClick={() => setSearchTerm("")}
-                        className="hover:bg-sky-reflection/20 rounded-full p-0.5 transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  )}
-                  {sortBy !== 'relevance' && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 text-amber-600 rounded-full text-xs font-semibold">
-                      {sortOptions.find(o => o.value === sortBy)?.label}
-                      <button
-                        onClick={() => setSortBy('relevance')}
-                        className="hover:bg-amber-500/20 rounded-full p-0.5 transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  )}
-                  <button
-                    onClick={clearAllFilters}
-                    className="text-xs text-brand-text-tertiary hover:text-brand-text-primary underline transition-colors"
-                  >
-                    Limpiar todo
-                  </button>
-                </div>
-              )}
             </div>
 
-            {/* Desktop: Botones de categoría con contadores */}
-            <div className="hidden md:flex flex-wrap justify-center gap-3 lg:gap-4 mb-6">
-              {categoryButtons.map((category) => (
-                <motion.button
-                  key={category.name || "all"}
-                  onClick={() => setSelectedCategoryName(category.name)}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className={`px-5 lg:px-6 py-2.5 lg:py-3 rounded-xl font-semibold transition-all duration-300 shadow-md hover:shadow-xl flex items-center gap-2 ${
-                    selectedCategoryName === category.name
-                      ? "bg-gradient-to-r from-sky-reflection to-sky-reflection-600 text-white scale-105"
-                      : "bg-white text-brand-text-primary hover:bg-gradient-to-br hover:from-brand-bg-secondary hover:to-brand-bg-tertiary border-2 border-brand-border hover:border-sky-reflection/30"
-                  }`}
-                >
-                  <span className="text-sm lg:text-base">{category.label}</span>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-                    selectedCategoryName === category.name
-                      ? "bg-white/20 text-white"
-                      : "bg-brand-bg-secondary text-brand-text-secondary"
-                  }`}>
-                    {getCategoryCount(category.name)}
-                  </span>
-                </motion.button>
-              ))}
-            </div>
-
-            {/* Desktop: Ordenamiento */}
-            <div className="hidden md:flex justify-center mb-10">
-              <DropdownSelect
-                aria-label="Ordenar por"
-                value={sortBy}
-                onValueChange={setSortBy}
-                options={sortOptions}
-                icon={<ArrowUpDown className="h-4 w-4" />}
-                prefix="Ordenar por:"
-                align="center"
-                className="w-auto min-w-[300px] border py-2.5"
-              />
-            </div>
-
-            {/* Header con contador de resultados */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="text-center mb-8 md:mb-12"
-            >
-              <h2 className="text-2xl md:text-4xl lg:text-5xl font-bold mb-2 md:mb-4 text-brand-text-primary">
-                {selectedCategoryName || "Todos los Productos"}
-              </h2>
-              <p className="text-base md:text-lg text-brand-text-secondary">
-                {filteredProducts.length} {filteredProducts.length === 1 ? "producto encontrado" : "productos encontrados"}
-              </p>
-            </motion.div>
-
-            {/* Products Grid - Responsive: 2 cols (mobile), 3 cols (tablet), 4 cols (desktop) */}
-            {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-4 lg:gap-6">
-                {filteredProducts.map((product, index) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    featured={false}
-                    index={index}
-                  />
-                ))}
+            {/* Filtros activos */}
+            {hasActiveFilters && (
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                {activeCategory && <ActiveChip label={activeCategory.name} onRemove={() => setParam({ categoria: null })} />}
+                {searchTerm && <ActiveChip label={`“${searchTerm}”`} onRemove={() => setParam({ q: null })} />}
+                {price && <ActiveChip label="Rango de precio" onRemove={() => setPrice(null)} />}
+                {onlyInStock && <ActiveChip label="Con stock" onRemove={() => setOnlyInStock(false)} />}
+                <button onClick={clearAll} className="text-[13px] font-semibold text-brand-text-tertiary underline-offset-2 hover:text-brand-text-primary hover:underline">
+                  Limpiar todo
+                </button>
               </div>
+            )}
+
+            {filtered.length > 0 ? (
+              <>
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3">
+                  {filtered.slice(0, visible).map((product, index) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      index={index % PAGE_SIZE}
+                      categoryName={product.categories?.map((id) => categoryNameById.get(id)).find(Boolean)}
+                      badge={topSellerIds.has(product.id) ? ("Más vendido" satisfies ProductBadge) : undefined}
+                      madeToOrder={isMadeToOrder(product, madeToOrderIds)}
+                    />
+                  ))}
+                </div>
+                <div className="mt-8 flex flex-col items-center gap-2 text-[13px] text-brand-text-secondary">
+                  {visible < filtered.length && (
+                    <button
+                      onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                      className="h-12 rounded-xl border-[1.5px] border-brand-border bg-white px-6 text-sm font-bold text-brand-text-primary transition-colors hover:border-sky-reflection-600"
+                    >
+                      Ver más productos
+                    </button>
+                  )}
+                  <span>
+                    Mostrando {Math.min(visible, filtered.length)} de {filtered.length}
+                  </span>
+                </div>
+              </>
             ) : (
-              <div className="text-center py-16">
-                <div className="text-6xl mb-4">😔</div>
-                <h3 className="text-2xl font-bold text-brand-text-primary mb-2">
-                  No se encontraron productos
-                </h3>
-                <p className="text-brand-text-secondary mb-6">
-                  Intenta con otra búsqueda o categoría
-                </p>
+              <div className="rounded-2xl border-[1.5px] border-dashed border-brand-border px-6 py-14 text-center">
+                <PackageSearch className="mx-auto h-10 w-10 text-brand-text-tertiary" />
+                <h2 className="mt-4 font-display text-xl font-extrabold text-brand-text-primary">No encontramos productos</h2>
+                <p className="mt-1.5 text-brand-text-secondary">Probá con otra búsqueda o sacá algún filtro.</p>
                 <button
-                  onClick={clearAllFilters}
-                  className="px-6 py-3 bg-sky-reflection text-white rounded-xl hover:bg-sky-reflection-600 transition-all font-semibold"
+                  onClick={clearAll}
+                  className="mt-6 h-11 rounded-xl bg-sky-reflection-600 px-5 text-sm font-bold text-white transition-colors hover:bg-sky-reflection-700"
                 >
                   Ver todos los productos
                 </button>
               </div>
             )}
-          </div>
-        </section>
-      )}
 
-      {/* Loading State - Skeleton para grilla de productos */}
-      {loadingAll && (
-        <section className="py-8 md:py-12 bg-gradient-to-b from-brand-bg-primary to-brand-bg-secondary">
-          <div className="container mx-auto px-3 md:px-4 lg:px-8">
-            {/* Skeleton de barra de búsqueda */}
-            <div className="max-w-2xl mx-auto mb-6 md:mb-8">
-              <div className="h-12 md:h-14 bg-gray-200 rounded-xl animate-pulse" />
-            </div>
-
-            {/* Skeleton de filtros */}
-            <div className="hidden md:flex flex-wrap justify-center gap-3 lg:gap-4 mb-10">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-11 w-28 bg-gray-200 rounded-xl animate-pulse" />
-              ))}
-            </div>
-
-            {/* Skeleton de título */}
-            <div className="text-center mb-8 md:mb-12">
-              <div className="h-10 md:h-14 bg-gray-200 rounded-lg w-64 mx-auto mb-3 animate-pulse" />
-              <div className="h-5 bg-gray-100 rounded w-40 mx-auto animate-pulse" />
-            </div>
-
-            {/* Skeleton de grilla de productos */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-4 lg:gap-6">
-              <ProductCardSkeleton count={8} />
+            {/* A medida */}
+            <div className="mt-10 flex flex-col items-start gap-4 rounded-2xl border border-sun-400/60 bg-[#FFF8E1] p-5 sm:flex-row sm:items-center">
+              <div className="flex-1">
+                <b className="block font-display text-[17px] font-extrabold text-brand-text-primary">¿No encontrás lo que buscás?</b>
+                <span className="text-sm text-brand-text-secondary">
+                  Fabricamos a medida con tu escudo, logo o leyenda. Pedinos un presupuesto sin compromiso.
+                </span>
+              </div>
+              <Link
+                href="/contacto"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-reflection-600 px-5 text-sm font-bold text-white transition-colors hover:bg-sky-reflection-700 sm:w-auto"
+              >
+                Pedir presupuesto <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
-      {/* Error State */}
-      {error && (
-        <section className="py-24 bg-brand-bg-secondary">
-          <div className="container mx-auto px-4 lg:px-8 text-center">
-            <p className="text-red-500">Error al cargar productos: {error.message}</p>
+      {/* Panel de filtros (mobile) */}
+      <AnimatePresence>
+        {filtersOpen && (
+          <>
+            <motion.div
+              key="scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setFiltersOpen(false)}
+              className="fixed inset-0 z-[100] bg-charcoal-blue/40 backdrop-blur-[2px] lg:hidden"
+            />
+            <motion.div
+              key="sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filtros"
+              initial={{ y: "100%" }}
+              animate={{ y: 0, transition: { duration: 0.4, ease: [0.32, 0.72, 0, 1] } }}
+              exit={{ y: "100%", transition: { duration: 0.25, ease: [0.4, 0, 1, 1] } }}
+              className="fixed inset-x-0 bottom-0 z-[101] flex max-h-[85dvh] flex-col rounded-t-3xl bg-white lg:hidden"
+            >
+              <div className="flex justify-center pt-2.5">
+                <span className="h-1 w-10 rounded-full bg-brand-border" />
+              </div>
+              <div className="overflow-y-auto overscroll-contain px-5 pb-4 pt-3">{renderFilters(() => setFiltersOpen(false))}</div>
+              <div className="border-t border-brand-border p-4">
+                <button
+                  onClick={() => setFiltersOpen(false)}
+                  className="h-12 w-full rounded-xl bg-sky-reflection-600 text-[15px] font-bold text-white"
+                >
+                  Ver {filtered.length} {filtered.length === 1 ? "producto" : "productos"}
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function CategoryChip({
+  label,
+  cover,
+  active,
+  onClick,
+}: {
+  label: string;
+  cover?: string | null;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] text-[13.5px] font-bold transition-colors ${
+        cover !== undefined ? "py-1 pl-1 pr-3.5" : "px-4 py-[7px]"
+      } ${
+        active
+          ? "border-sky-reflection-600 bg-sky-reflection-600 text-white"
+          : "border-brand-border bg-white text-brand-text-primary hover:border-sky-reflection-200"
+      }`}
+    >
+      {cover !== undefined && <CategoryThumb cover={cover} className="h-7 w-7 rounded-full" />}
+      {label}
+    </button>
+  );
+}
+
+function ActiveChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-sky-reflection-50 py-1 pl-3 pr-1 text-[12.5px] font-semibold text-sky-reflection-600">
+      {label}
+      <button onClick={onRemove} aria-label={`Quitar ${label}`} className="grid h-5 w-5 place-items-center rounded-full hover:bg-sky-reflection-100">
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </span>
+  );
+}
+
+function TiendaSkeleton() {
+  return (
+    <div className="min-h-screen bg-white">
+      <section className="border-b border-brand-border bg-brand-bg-secondary pb-5 pt-7">
+        <div className="container mx-auto animate-pulse px-4 lg:px-8">
+          <div className="h-3 w-28 rounded bg-brand-bg-tertiary" />
+          <div className="mt-4 h-8 w-44 rounded-lg bg-brand-bg-tertiary" />
+          <div className="mt-6 flex gap-2">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-9 w-28 rounded-full bg-brand-bg-tertiary" />
+            ))}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
+      <section className="container mx-auto grid grid-cols-1 gap-7 px-4 py-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
+        <div className="hidden h-[420px] animate-pulse rounded-2xl bg-brand-bg-secondary lg:block" />
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3">
+          <ProductCardSkeleton count={6} />
+        </div>
+      </section>
     </div>
   );
 }

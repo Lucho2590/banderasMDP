@@ -15,6 +15,7 @@ import ProductAdvantages from "@/components/producto/ProductAdvantages";
 import ProductSpecs from "@/components/producto/ProductSpecs";
 import ProductFAQ from "@/components/producto/ProductFAQ";
 import { WA_CTA, WHATSAPP_PHONE } from "@/lib/contact";
+import { isMadeToOrder, useMadeToOrderIds } from "@/lib/shop";
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -22,6 +23,7 @@ export default function ProductDetailPage() {
   const slug = params?.slug as string;
 
   const { product, loading, error } = useProductBySlug(slug);
+  const madeToOrderIds = useMadeToOrderIds();
   const { addToCart } = useCart();
   const [selectedVariant, setSelectedVariant] = useState<number>(0);
   const [selectedImage, setSelectedImage] = useState<number>(0);
@@ -97,11 +99,11 @@ export default function ProductDetailPage() {
             Lo sentimos, el producto que buscás no existe o ya no está disponible.
           </p>
           <Link
-            href="/productos"
+            href="/tienda"
             className="inline-flex items-center space-x-2 px-6 py-3 bg-sky-reflection text-white rounded-xl hover:bg-sky-reflection-600 transition-all font-semibold"
           >
             <ArrowLeft className="h-5 w-5" />
-            <span>Volver a Productos</span>
+            <span>Volver a la tienda</span>
           </Link>
         </div>
       </div>
@@ -112,9 +114,13 @@ export default function ProductDetailPage() {
     ? product.variants[selectedVariant].price
     : product.price;
 
-  const displayStock = product.hasVariants && product.variants.length > 0
+  // Los productos "a pedido" (ej. Personalizadas) se fabrican al encargarlos:
+  // nunca se muestran como sin stock.
+  const madeToOrder = isMadeToOrder(product, madeToOrderIds);
+  const rawStock = product.hasVariants && product.variants.length > 0
     ? product.variants[selectedVariant].stock
     : product.stock;
+  const displayStock = madeToOrder ? Infinity : rawStock;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-brand-bg-primary to-brand-bg-secondary">
@@ -313,7 +319,12 @@ export default function ProductDetailPage() {
                   }
                 </span>
               </div>
-              {typeof displayStock === 'number' && displayStock > 0 && (
+              {madeToOrder ? (
+                <div className="mt-3 flex items-center space-x-2 text-sm">
+                  <Package className="h-4 w-4 text-sky-reflection-600" />
+                  <span className="text-sky-reflection-600 font-semibold">Se fabrica a pedido</span>
+                </div>
+              ) : typeof displayStock === 'number' && displayStock > 0 && (
                 <div className="mt-3 flex items-center space-x-2 text-sm">
                   <Package className="h-4 w-4 text-green-600" />
                   <span className="text-green-600 font-semibold">Stock disponible</span>

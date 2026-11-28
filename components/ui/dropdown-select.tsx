@@ -50,7 +50,7 @@ export function DropdownSelect<T extends string>({
       <SelectPrimitive.Trigger
         aria-label={rest["aria-label"]}
         className={cn(
-          "group inline-flex w-full items-center gap-2.5 rounded-xl border-2 border-brand-border bg-white px-4 py-3 text-left text-sm font-semibold text-brand-text-primary shadow-sm transition-colors",
+          "group inline-flex w-full min-w-0 items-center gap-2.5 rounded-xl border-2 border-brand-border bg-white px-4 py-3 text-left text-sm font-semibold text-brand-text-primary shadow-sm transition-colors",
           "hover:border-sky-reflection/40 focus:outline-none focus-visible:border-sky-reflection data-[state=open]:border-sky-reflection",
           className
         )}

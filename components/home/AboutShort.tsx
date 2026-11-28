@@ -14,14 +14,14 @@ import { YEARS_EXPERIENCE } from "@/lib/contact";
  */
 export default function AboutShort() {
   return (
-    <section id="nosotros" className="bg-brand-bg-primary pb-4 pt-16 scroll-mt-24 lg:pt-[86px]">
+    <section id="nosotros" className="scroll-mt-40 bg-white pb-14 pt-14 lg:pb-[76px] lg:pt-16">
       <div className="container mx-auto px-4 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="grid overflow-hidden rounded-[20px] bg-[#F3F9FC] lg:grid-cols-2"
+          className="grid grid-cols-1 overflow-hidden rounded-[20px] bg-[#F3F9FC] lg:grid-cols-2"
         >
           {/* Imagen - PLACEHOLDER */}
           <div className="relative min-h-[240px] lg:min-h-[390px]">
@@ -40,10 +40,11 @@ export default function AboutShort() {
 
           {/* Copy */}
           <div className="px-6 py-9 lg:p-14">
-            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-reflection-600">
+            <p className="flex items-center gap-2.5 text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-sky-reflection-600">
+              <span className="h-[3px] w-[22px] rounded-full bg-sun" />
               Somos Banderas MDP
             </p>
-            <h2 className="mt-4 font-sans text-[clamp(1.875rem,3.4vw,2.5rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-brand-text-primary">
+            <h2 className="mt-4 font-display text-[clamp(1.75rem,3.2vw,2.25rem)] font-extrabold leading-[1.08] tracking-[-0.03em] text-brand-text-primary">
               Más de {YEARS_EXPERIENCE} años fabricando banderas
             </h2>
             <p className="mt-5 text-base leading-relaxed text-brand-text-secondary">
@@ -52,9 +53,9 @@ export default function AboutShort() {
             </p>
             <Link
               href="/contacto"
-              className="group mt-7 inline-flex items-center justify-center rounded-full border-[1.5px] border-sky-reflection-600 bg-white px-7 py-3.5 text-[15px] font-extrabold text-sky-reflection-600 transition-colors hover:bg-sky-reflection-50"
+              className="group mt-7 inline-flex h-12 items-center justify-center rounded-xl border-[1.5px] border-sky-reflection-200 bg-white px-6 text-[15px] font-bold text-sky-reflection-600 transition-colors hover:border-sky-reflection-600"
             >
-              Conocé más
+              Contactanos
               <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>

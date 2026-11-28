@@ -42,7 +42,14 @@ export interface Category {
   id: string;
   name: string;
   icon?: string;
+  /** Orden en la web (menor primero). Opcional. */
   orden?: number;
+  /** Se muestra en la web (home, menú, filtros). Se edita desde el admin. */
+  visibleEnWeb?: boolean;
+  /** Sus productos se fabrican a pedido (nunca "sin stock"). Se edita desde el admin. */
+  aPedido?: boolean;
+  /** Imagen de portada de la categoría (URL). Se carga desde el admin. */
+  imageUrl?: string;
 }
 
 /**
