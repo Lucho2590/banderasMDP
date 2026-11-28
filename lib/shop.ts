@@ -116,21 +116,33 @@ export function useShopCategories() {
       const i = fallbackVisible.indexOf(slugify(c.name));
       return i === -1 ? 10_000 : 1_000 + i;
     };
-    return categories
+    const visible = categories
       .filter(isVisibleInWeb)
       .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "es"))
       .map((c) => {
         const inCategory = products.filter((p) => p.categories?.includes(c.id));
-        const withImage = inCategory.find((p) => p.imageUrls?.length);
-        return {
-          id: c.id,
-          name: c.name,
-          slug: categorySlug(c.name),
-          count: inCategory.length,
-          cover: withImage?.imageUrls[0] ?? null,
-        };
+        // Fotos posibles para la portada (primera foto de cada producto, sin repetir).
+        const candidates = [...new Set(inCategory.map((p) => p.imageUrls?.[0]).filter((u): u is string => !!u))];
+        return { id: c.id, name: c.name, slug: categorySlug(c.name), count: inCategory.length, candidates };
       })
       .filter((c) => c.count > 0);
+
+    // Portadas sin repetir: un mismo producto suele estar en varias categorías
+    // (ej. una bandera en Automovilismo, Flameo y Poliamida). Se asignan primero
+    // las categorías con menos fotos posibles, y cada una toma la primera foto
+    // que todavía no use otra; si no queda ninguna libre, repite.
+    const used = new Set<string>();
+    const covers = new Map<string, string | null>();
+    [...visible]
+      .sort((a, b) => a.candidates.length - b.candidates.length)
+      .forEach((c) => {
+        const free = c.candidates.find((u) => !used.has(u));
+        const cover = free ?? c.candidates[0] ?? null;
+        if (cover) used.add(cover);
+        covers.set(c.id, cover);
+      });
+
+    return visible.map(({ candidates: _candidates, ...c }) => ({ ...c, cover: covers.get(c.id) ?? null }));
   }, [categories, products]);
 
   const madeToOrderIds = useMemo(() => madeToOrderIdsOf(categories), [categories]);
