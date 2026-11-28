@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { TProduct } from "@/types/product";
 import { slugify } from "@/lib/slugify";
-import { useCategories, useProducts } from "@/lib/useFirestore";
+import { useCategories, useProducts, type Category } from "@/lib/useFirestore";
 
 /**
  * Helpers compartidos de la tienda (home, /tienda, header, footer).
@@ -42,27 +42,41 @@ export function formatPrice(value: number): string {
 }
 
 /**
- * Categorías de Firestore que se muestran en la web (home, menú, filtros), en
- * este orden. En Firestore hay más (materiales, terminaciones, etc.) que se
- * usan para organizar el admin pero no se muestran. Para mostrar otra, agregar
- * su nombre acá tal cual está en Firestore (no distingue mayúsculas).
+ * Qué categorías se muestran y cuáles son "a pedido" se configura desde el
+ * admin, en cada documento de `categories` de Firestore:
+ *
+ *   - `visibleEnWeb: true`  → se muestra en la web (home, menú y filtros).
+ *   - `aPedido: true`       → sus productos se fabrican a pedido: nunca cuentan
+ *                             como "sin stock", llevan la etiqueta "A pedido" y
+ *                             el filtro "Solo con stock" no los oculta.
+ *   - `orden: <número>`     → orden en la web (menor primero). Opcional.
+ *
+ * RESPALDO: mientras una categoría no tenga el campo cargado (ni true ni false),
+ * se usan estas listas, que reflejan la configuración anterior. Una vez que
+ * todas las categorías tengan los campos en el admin, se pueden vaciar.
  */
-export const VISIBLE_CATEGORIES = ["Argentinas", "Bonaerenses", "Banderas Varias", "Varios", "Fútbol", "Personalizadas"];
+export const FALLBACK_VISIBLE_CATEGORIES = ["Argentinas", "Bonaerenses", "Banderas Varias", "Varios", "Fútbol", "Personalizadas"];
+export const FALLBACK_MADE_TO_ORDER_CATEGORIES = ["Personalizadas"];
 
-/**
- * Categorías cuyos productos se fabrican A PEDIDO: nunca cuentan como "sin
- * stock" (se pueden agregar al carrito y el filtro "Solo con stock" no los
- * oculta) y llevan la etiqueta "A pedido".
- */
-export const MADE_TO_ORDER_CATEGORIES = ["Personalizadas"];
+const fallbackVisible = FALLBACK_VISIBLE_CATEGORIES.map((n) => slugify(n));
+const fallbackMadeToOrder = FALLBACK_MADE_TO_ORDER_CATEGORIES.map((n) => slugify(n));
+
+function isVisibleInWeb(c: Category): boolean {
+  return typeof c.visibleEnWeb === "boolean" ? c.visibleEnWeb : fallbackVisible.includes(slugify(c.name));
+}
+
+function isMadeToOrderCategory(c: Category): boolean {
+  return typeof c.aPedido === "boolean" ? c.aPedido : fallbackMadeToOrder.includes(slugify(c.name));
+}
+
+function madeToOrderIdsOf(categories: Category[]): Set<string> {
+  return new Set(categories.filter(isMadeToOrderCategory).map((c) => c.id));
+}
 
 /** IDs de Firestore de las categorías "a pedido". */
 export function useMadeToOrderIds(): Set<string> {
   const { categories } = useCategories();
-  return useMemo(() => {
-    const slugs = MADE_TO_ORDER_CATEGORIES.map(categorySlug);
-    return new Set(categories.filter((c) => slugs.includes(categorySlug(c.name))).map((c) => c.id));
-  }, [categories]);
+  return useMemo(() => madeToOrderIdsOf(categories), [categories]);
 }
 
 export function isMadeToOrder(product: TProduct, madeToOrderIds: Set<string>): boolean {
@@ -87,17 +101,24 @@ export type ShopCategory = {
 };
 
 /**
- * Categorías visibles (`VISIBLE_CATEGORIES`) con cantidad de productos online y
- * una imagen de portada. Se omiten las que no tienen productos con `ecommerce: true`.
+ * Categorías visibles en la web con cantidad de productos online y una imagen
+ * de portada. Se omiten las que no tienen productos con `ecommerce: true`.
+ * Orden: `orden` del admin si lo tienen; si no, el de la lista de respaldo y
+ * después alfabético.
  */
 export function useShopCategories() {
   const { categories, loading: loadingCategories } = useCategories();
   const { products, loading: loadingProducts } = useProducts();
 
   const shopCategories = useMemo<ShopCategory[]>(() => {
-    const order = VISIBLE_CATEGORIES.map(categorySlug);
+    const rank = (c: Category) => {
+      if (typeof c.orden === "number") return c.orden;
+      const i = fallbackVisible.indexOf(slugify(c.name));
+      return i === -1 ? 10_000 : 1_000 + i;
+    };
     return categories
-      .filter((c) => order.includes(categorySlug(c.name)))
+      .filter(isVisibleInWeb)
+      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "es"))
       .map((c) => {
         const inCategory = products.filter((p) => p.categories?.includes(c.id));
         const withImage = inCategory.find((p) => p.imageUrls?.length);
@@ -109,14 +130,10 @@ export function useShopCategories() {
           cover: withImage?.imageUrls[0] ?? null,
         };
       })
-      .filter((c) => c.count > 0)
-      .sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+      .filter((c) => c.count > 0);
   }, [categories, products]);
 
-  const madeToOrderIds = useMemo(() => {
-    const slugs = MADE_TO_ORDER_CATEGORIES.map(categorySlug);
-    return new Set(categories.filter((c) => slugs.includes(categorySlug(c.name))).map((c) => c.id));
-  }, [categories]);
+  const madeToOrderIds = useMemo(() => madeToOrderIdsOf(categories), [categories]);
 
   return {
     categories: shopCategories,
