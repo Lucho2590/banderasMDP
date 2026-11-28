@@ -242,3 +242,10 @@
   cursor: grab;
 }
 .range-thumb:focus-visible::-webkit-slider-thumb { outline: 3px solid #a9d7f3; }
+
+/* Nunca scroll horizontal en la página. Sólo en <body> (pasa al viewport) y
+   con `clip`: si <html> o <body> se vuelven contenedores de scroll, el header
+   sticky deja de estar fijo. */
+body {
+  overflow-x: clip;
+}

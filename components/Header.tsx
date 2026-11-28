@@ -44,6 +44,9 @@ export default function Header() {
   const { getCartItemsCount } = useCart();
   const cartItemsCount = getCartItemsCount();
   const megaRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  // Borde inferior del header: el menú mobile se abre justo debajo.
+  const [menuTop, setMenuTop] = useState(0);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -56,6 +59,32 @@ export default function Header() {
     setIsMenuOpen(false);
     setIsMegaOpen(false);
   }, [pathname]);
+
+  // Menú mobile: el header queda fijo, la página de fondo se desenfoca y no
+  // scrollea. Sólo se bloquea el <body> (su overflow pasa al viewport): si
+  // también se bloquea <html>, el body se vuelve contenedor de scroll y el
+  // header sticky deja de estar fijo.
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const measure = () => setMenuTop(headerRef.current?.getBoundingClientRect().bottom ?? 0);
+    measure();
+    const { body, documentElement: html } = document;
+    const prev = { body: body.style.overflow, pad: body.style.paddingRight };
+    const scrollbar = window.innerWidth - html.clientWidth;
+    body.style.overflow = "hidden";
+    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMenuOpen(false);
+    };
+    window.addEventListener("resize", measure);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      body.style.overflow = prev.body;
+      body.style.paddingRight = prev.pad;
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isMenuOpen]);
 
   // Mega-menú: cerrar con clic afuera o Escape.
   useEffect(() => {
@@ -87,16 +116,10 @@ export default function Header() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* Barra de anuncios (no es sticky) */}
-      <div className="bg-charcoal-blue-950 text-[11.5px] text-sky-reflection-200 md:text-[12.5px]">
-        <div className="container mx-auto flex h-[34px] items-center justify-center gap-4 px-4 md:gap-10 lg:px-8">
-          <span className="flex items-center gap-1.5"><Truck className="h-3.5 w-3.5" /> Envíos a todo el país</span>
-          <span className="flex items-center gap-1.5"><Landmark className="h-3.5 w-3.5" /> Presupuestos para instituciones</span>
-          <span className="hidden items-center gap-1.5 md:flex"><Factory className="h-3.5 w-3.5" /> Fabricación propia · +{YEARS_EXPERIENCE} años</span>
-        </div>
-      </div>
+      <AnnouncementBar />
 
       <header
+        ref={headerRef}
         className={`sticky top-0 z-50 w-full border-b bg-white transition-shadow duration-300 ${
           scrolled ? "border-brand-border shadow-md" : "border-brand-border-light"
         }`}
@@ -110,7 +133,7 @@ export default function Header() {
             <Link
               href="/"
               aria-label="Banderas MDP — Inicio"
-              className="group relative z-10 w-[168px] flex-shrink-0 self-stretch lg:w-[262px]"
+              className="group relative z-10 w-[min(168px,48vw)] flex-shrink-0 self-stretch lg:w-[262px]"
             >
               <Image
                 src="/brand/banderasmdp-logo.png"
@@ -118,7 +141,7 @@ export default function Header() {
                 width={485}
                 height={167}
                 priority
-                className="absolute left-0 top-[18px] h-[58px] w-auto max-w-none origin-left drop-shadow-[0_3px_6px_rgba(6,75,135,0.18)] transition-transform group-hover:scale-[1.03] lg:top-[6px] lg:h-[90px]"
+                className="absolute left-0 top-[calc(64px-min(58px,16.5vw)*0.796)] h-[min(58px,16.5vw)] w-auto max-w-none origin-left drop-shadow-[0_3px_6px_rgba(6,75,135,0.18)] transition-transform group-hover:scale-[1.03] lg:top-[6px] lg:h-[90px]"
               />
             </Link>
 
@@ -261,59 +284,152 @@ export default function Header() {
           </AnimatePresence>
         </div>
 
-        {/* Menú mobile */}
+        {/* Menú mobile: panel fijo debajo del header + fondo desenfocado */}
         <AnimatePresence>
           {isMenuOpen && (
-            <motion.nav
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3, ease: EASE }}
-              className="overflow-hidden border-t border-brand-border lg:hidden"
-            >
-              <div className="container mx-auto max-h-[calc(100dvh-150px)] overflow-y-auto px-4 pb-5 pt-3">
-                {navItems.map((item) => {
-                  const isActive = item.match(pathname);
-                  return (
+            <>
+              <motion.div
+                key="menu-scrim"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                onClick={() => setIsMenuOpen(false)}
+                style={{ top: menuTop }}
+                className="fixed inset-x-0 bottom-0 -z-10 bg-charcoal-blue/30 backdrop-blur-[6px] lg:hidden"
+                aria-hidden
+              />
+              <motion.nav
+                key="menu-panel"
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3, ease: EASE }}
+                style={{ top: menuTop, maxHeight: `calc(100dvh - ${menuTop}px)` }}
+                className="fixed inset-x-0 overflow-y-auto overscroll-contain rounded-b-3xl border-t border-brand-border bg-white shadow-[0_24px_40px_-20px_rgba(11,31,51,0.35)] lg:hidden"
+                aria-label="Menú"
+              >
+                <div className="px-4 pb-5 pt-3">
+                  {navItems.map((item) => {
+                    const isActive = item.match(pathname);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setIsMenuOpen(false)}
+                        className={`block rounded-lg px-3 py-3 text-base font-bold transition-colors ${
+                          isActive ? "bg-sky-reflection-50 text-sky-reflection-600" : "text-brand-text-primary hover:bg-brand-bg-secondary"
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                  <MobileCategories onNavigate={() => setIsMenuOpen(false)} />
+                  <div className="mt-3 grid gap-2 border-t border-brand-border pt-4">
                     <Link
-                      key={item.href}
-                      href={item.href}
+                      href="/contacto"
                       onClick={() => setIsMenuOpen(false)}
-                      className={`block rounded-lg px-3 py-3 text-base font-bold transition-colors ${
-                        isActive ? "bg-sky-reflection-50 text-sky-reflection-600" : "text-brand-text-primary hover:bg-brand-bg-secondary"
-                      }`}
+                      className="flex h-12 items-center justify-center rounded-xl bg-sky-reflection-600 text-[15px] font-bold text-white"
                     >
-                      {item.label}
+                      Pedir presupuesto
                     </Link>
-                  );
-                })}
-                <p className="mb-1 mt-4 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-text-tertiary">
-                  Categorías
-                </p>
-                <CategoryList onNavigate={() => setIsMenuOpen(false)} variant="list" />
-                <div className="mt-4 grid gap-2 border-t border-brand-border pt-4">
-                  <Link
-                    href="/contacto"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="flex h-12 items-center justify-center rounded-xl bg-sky-reflection-600 text-[15px] font-bold text-white"
-                  >
-                    Pedir presupuesto
-                  </Link>
-                  <a
-                    href={`tel:${PHONE}`}
-                    className="flex h-11 items-center justify-center gap-2 text-[15px] font-semibold text-brand-text-secondary"
-                  >
-                    <Phone className="h-4 w-4" /> {PHONE_DISPLAY}
-                  </a>
+                    <a
+                      href={`tel:${PHONE}`}
+                      className="flex h-11 items-center justify-center gap-2 text-[15px] font-semibold text-brand-text-secondary"
+                    >
+                      <Phone className="h-4 w-4" /> {PHONE_DISPLAY}
+                    </a>
+                  </div>
                 </div>
-              </div>
-            </motion.nav>
+              </motion.nav>
+            </>
           )}
         </AnimatePresence>
 
         <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
       </header>
     </MotionConfig>
+  );
+}
+
+const announcements = [
+  { icon: Truck, text: "Envíos a todo el país" },
+  { icon: Landmark, text: "Presupuestos para instituciones" },
+  { icon: Factory, text: `Fabricación propia · +${YEARS_EXPERIENCE} años` },
+];
+
+/**
+ * Barra de anuncios (no es sticky). Desktop: los tres mensajes en fila.
+ * Mobile: un mensaje por vez que rota, así nunca desborda el ancho.
+ */
+function AnnouncementBar() {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setIndex((i) => (i + 1) % announcements.length), 3500);
+    return () => clearInterval(t);
+  }, []);
+  const current = announcements[index];
+  const Icon = current.icon;
+
+  return (
+    <div className="overflow-hidden bg-charcoal-blue-950 text-[12px] text-sky-reflection-200 md:text-[12.5px]">
+      {/* Desktop */}
+      <div className="container mx-auto hidden h-[34px] items-center justify-center gap-10 px-8 md:flex">
+        {announcements.map(({ icon: I, text }) => (
+          <span key={text} className="flex items-center gap-1.5">
+            <I className="h-3.5 w-3.5" /> {text}
+          </span>
+        ))}
+      </div>
+      {/* Mobile: carrusel */}
+      <div className="relative h-[34px] md:hidden" aria-live="off">
+        <AnimatePresence initial={false}>
+          <motion.span
+            key={current.text}
+            initial={{ y: "100%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "-100%", opacity: 0 }}
+            transition={{ duration: 0.45, ease: EASE }}
+            className="absolute inset-0 flex items-center justify-center gap-1.5 whitespace-nowrap px-4"
+          >
+            <Icon className="h-3.5 w-3.5 flex-shrink-0" /> {current.text}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+/** Categorías del menú mobile: plegadas, se abren con el chevron. */
+function MobileCategories({ onNavigate }: { onNavigate: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-1 border-t border-brand-border pt-1">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-base font-bold text-brand-text-primary hover:bg-brand-bg-secondary"
+      >
+        Categorías
+        <ChevronDown className={`h-5 w-5 text-brand-text-tertiary transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <div className="pb-1 pl-2">
+              <CategoryList onNavigate={onNavigate} variant="list" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
