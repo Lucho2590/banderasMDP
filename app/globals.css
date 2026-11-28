@@ -250,3 +250,14 @@
 html {
   overflow-x: clip;
 }
+
+/* Barra de progreso del autoplay del carrusel de "Somos Banderas MDP". */
+@keyframes about-carousel-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.about-carousel-progress {
+  animation-name: about-carousel-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
