@@ -15,11 +15,7 @@ import {
 import { EcommerceOrderItem } from "@/types/ecommerceOrder";
 import { markCartAsConverted } from "@/lib/abandonedCartHelpers";
 import { WA_CTA, WHATSAPP_PHONE } from "@/lib/contact";
-import CustomerInfoDialog, {
-  CustomerInfo,
-  getCustomerInfo,
-  saveCustomerInfo,
-} from "@/components/CustomerInfoDialog";
+import { CustomerInfo, getCustomerInfo } from "@/lib/customerInfo";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -37,10 +33,9 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const itemsCount = getCartItemsCount();
 
   const [isProcessingOrder, setIsProcessingOrder] = useState(false);
+  // Sólo si el visitante los cargó en una versión anterior del sitio; ya no se
+  // piden (los toma el agente de WhatsApp).
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
-  const [showCustomerDialog, setShowCustomerDialog] = useState(false);
-  // El drawer terminó de entrar (para no abrir el diálogo encima de la animación).
-  const [drawerSettled, setDrawerSettled] = useState(false);
   // createPortal necesita document: sólo después de montar en el cliente.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -52,18 +47,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       setCustomerInfo(savedInfo);
     }
   }, []);
-
-  useEffect(() => {
-    if (!isOpen) setDrawerSettled(false);
-  }, [isOpen]);
-
-  // Si hay productos pero no datos del cliente, pedirlos — recién cuando el
-  // drawer terminó de entrar, así no aparecen dos cosas a la vez.
-  useEffect(() => {
-    if (isOpen && drawerSettled && cart.length > 0 && !customerInfo) {
-      setShowCustomerDialog(true);
-    }
-  }, [isOpen, drawerSettled, cart.length, customerInfo]);
 
   // Bloquear el scroll de la página mientras está abierto, compensando el
   // ancho de la barra de scroll para que el contenido no "salte" de costado.
@@ -85,18 +68,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !showCustomerDialog) onClose();
+      if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose, showCustomerDialog]);
-
-  // Handler para cuando se guarda la información del cliente
-  const handleSaveCustomerInfo = (info: CustomerInfo) => {
-    setCustomerInfo(info);
-    saveCustomerInfo(info);
-    setShowCustomerDialog(false);
-  };
+  }, [isOpen, onClose]);
 
   // ==========================================
   // ANALYTICS TRACKING
@@ -233,12 +209,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
   return (
     <>
-      {/* Customer Info Dialog */}
-      <CustomerInfoDialog
-        open={showCustomerDialog}
-        onSave={handleSaveCustomerInfo}
-      />
-
       {/* Overlay + drawer van en un portal al <body>: el Header que los
           renderiza tiene transform (animación de entrada) y eso rompería el
           position: fixed. */}
@@ -265,9 +235,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
           initial={{ x: "100%" }}
           animate={{ x: 0, transition: { duration: 0.45, ease: EASE_OUT } }}
           exit={{ x: "100%", transition: { duration: 0.28, ease: EASE_IN } }}
-          onAnimationComplete={(def) => {
-            if (isOpen && typeof def === "object" && def !== null && "x" in def && def.x === 0) setDrawerSettled(true);
-          }}
           className="fixed right-0 top-0 h-[100dvh] w-full sm:w-[450px] bg-white shadow-2xl z-[101] flex flex-col will-change-transform"
         >
 

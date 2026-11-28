@@ -9,7 +9,7 @@ import {
   markCartAsAbandoned,
 } from "@/lib/abandonedCartHelpers";
 import { getOrCreateSessionId } from "@/lib/ecommerceOrderHelpers";
-import { getCustomerInfo } from "@/components/CustomerInfoDialog";
+import { getCustomerInfo } from "@/lib/customerInfo";
 
 export interface CartItem {
   product: TProduct;
