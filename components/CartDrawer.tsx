@@ -56,12 +56,13 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     if (!isOpen) return;
     const { body, documentElement } = document;
     const scrollbar = window.innerWidth - documentElement.clientWidth;
-    const prevOverflow = body.style.overflow;
+    // Se bloquea <html> (no <body>): ver la nota en app/globals.css.
+    const prevOverflow = documentElement.style.overflowY;
     const prevPadding = body.style.paddingRight;
-    body.style.overflow = "hidden";
+    documentElement.style.overflowY = "hidden";
     if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
     return () => {
-      body.style.overflow = prevOverflow;
+      documentElement.style.overflowY = prevOverflow;
       body.style.paddingRight = prevPadding;
     };
   }, [isOpen]);

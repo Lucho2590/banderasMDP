@@ -61,17 +61,16 @@ export default function Header() {
   }, [pathname]);
 
   // Menú mobile: el header queda fijo, la página de fondo se desenfoca y no
-  // scrollea. Sólo se bloquea el <body> (su overflow pasa al viewport): si
-  // también se bloquea <html>, el body se vuelve contenedor de scroll y el
-  // header sticky deja de estar fijo.
+  // scrollea. Se bloquea sólo <html> (pasa al viewport): si se bloquea el
+  // <body>, éste se vuelve contenedor de scroll y el header sticky se suelta.
   useEffect(() => {
     if (!isMenuOpen) return;
     const measure = () => setMenuTop(headerRef.current?.getBoundingClientRect().bottom ?? 0);
     measure();
     const { body, documentElement: html } = document;
-    const prev = { body: body.style.overflow, pad: body.style.paddingRight };
+    const prev = { overflowY: html.style.overflowY, pad: body.style.paddingRight };
     const scrollbar = window.innerWidth - html.clientWidth;
-    body.style.overflow = "hidden";
+    html.style.overflowY = "hidden";
     if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsMenuOpen(false);
@@ -79,7 +78,7 @@ export default function Header() {
     window.addEventListener("resize", measure);
     window.addEventListener("keydown", onKey);
     return () => {
-      body.style.overflow = prev.body;
+      html.style.overflowY = prev.overflowY;
       body.style.paddingRight = prev.pad;
       window.removeEventListener("resize", measure);
       window.removeEventListener("keydown", onKey);

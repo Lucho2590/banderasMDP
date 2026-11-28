@@ -17,7 +17,7 @@ const checks = ["Fabricación propia", "Envíos a todo el país", "Compra segura
 export default function Hero() {
   return (
     <section className="bg-gradient-to-b from-white to-brand-bg-secondary">
-      <div className="container mx-auto grid items-center gap-10 px-4 pb-14 pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-8 lg:pb-[70px] lg:pt-14">
+      <div className="container mx-auto grid grid-cols-1 items-center gap-10 px-4 pb-14 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:px-8 lg:pb-[70px] lg:pt-14">
         <div>
           <motion.p
             initial={{ opacity: 0, y: 12 }}
@@ -84,7 +84,7 @@ export default function Hero() {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.1 }}
-          className="relative grid h-[260px] grid-cols-[1fr_0.62fr] gap-3 sm:h-[340px] lg:h-[400px] lg:gap-3.5"
+          className="relative grid h-[260px] grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)] gap-3 sm:h-[340px] lg:h-[400px] lg:gap-3.5"
         >
           <figure className="relative overflow-hidden rounded-2xl shadow-hero-panel">
             <Image

@@ -173,10 +173,12 @@ function Tienda() {
   // Bloquear scroll con el panel de filtros (mobile) abierto.
   useEffect(() => {
     if (!filtersOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // Se bloquea <html> (no <body>): ver la nota en app/globals.css.
+    const html = document.documentElement;
+    const prev = html.style.overflowY;
+    html.style.overflowY = "hidden";
     return () => {
-      document.body.style.overflow = prev;
+      html.style.overflowY = prev;
     };
   }, [filtersOpen]);
 
@@ -245,7 +247,7 @@ function Tienda() {
       </section>
 
       <section className="pb-16 pt-6 lg:pb-20 lg:pt-8">
-        <div className="container mx-auto grid items-start gap-7 px-4 lg:grid-cols-[240px_1fr] lg:px-8">
+        <div className="container mx-auto grid grid-cols-1 items-start gap-7 px-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
           {/* Filtros (desktop) */}
           <aside className="sticky top-[150px] hidden rounded-2xl border border-brand-border bg-white p-[18px] lg:block">
             {renderFilters()}
@@ -257,10 +259,10 @@ function Tienda() {
               <p className="text-sm font-semibold text-brand-text-primary">
                 {filtered.length} {filtered.length === 1 ? "producto" : "productos"}
               </p>
-              <div className="flex gap-2.5">
+              <div className="flex min-w-0 gap-2.5">
                 <button
                   onClick={() => setFiltersOpen(true)}
-                  className="flex h-[42px] items-center gap-2 rounded-xl border-[1.5px] border-brand-border bg-white px-3.5 text-[13.5px] font-bold text-brand-text-primary lg:hidden"
+                  className="flex h-[42px] flex-shrink-0 items-center gap-2 rounded-xl border-[1.5px] border-brand-border bg-white px-3.5 text-[13.5px] font-bold text-brand-text-primary lg:hidden"
                 >
                   <SlidersHorizontal className="h-4 w-4" />
                   Filtros
@@ -274,7 +276,7 @@ function Tienda() {
                   icon={<ArrowUpDown className="h-4 w-4" />}
                   prefix="Ordenar:"
                   align="end"
-                  className="h-[42px] flex-1 border-[1.5px] py-0 sm:w-[270px] sm:flex-none"
+                  className="h-[42px] min-w-0 flex-1 border-[1.5px] py-0 sm:w-[270px] sm:flex-none"
                 />
               </div>
             </div>
@@ -378,7 +380,7 @@ function Tienda() {
               <div className="flex justify-center pt-2.5">
                 <span className="h-1 w-10 rounded-full bg-brand-border" />
               </div>
-              <div className="overflow-y-auto px-5 pb-4 pt-3">{renderFilters(() => setFiltersOpen(false))}</div>
+              <div className="overflow-y-auto overscroll-contain px-5 pb-4 pt-3">{renderFilters(() => setFiltersOpen(false))}</div>
               <div className="border-t border-brand-border p-4">
                 <button
                   onClick={() => setFiltersOpen(false)}
@@ -449,7 +451,7 @@ function TiendaSkeleton() {
           </div>
         </div>
       </section>
-      <section className="container mx-auto grid gap-7 px-4 py-8 lg:grid-cols-[240px_1fr] lg:px-8">
+      <section className="container mx-auto grid grid-cols-1 gap-7 px-4 py-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
         <div className="hidden h-[420px] animate-pulse rounded-2xl bg-brand-bg-secondary lg:block" />
         <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3">
           <ProductCardSkeleton count={6} />

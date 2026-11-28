@@ -127,7 +127,7 @@ export default function ContactoPage() {
                             {...(info.title === "WhatsApp" ? WA_CTA : {})}
                             target={info.href.startsWith("http") ? "_blank" : undefined}
                             rel={info.href.startsWith("http") ? "noopener noreferrer" : undefined}
-                            className="text-muted-foreground hover:text-primary transition-colors"
+                            className="break-words text-muted-foreground hover:text-primary transition-colors [overflow-wrap:anywhere]"
                           >
                             {info.content}
                           </a>

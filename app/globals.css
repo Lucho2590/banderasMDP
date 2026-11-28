@@ -243,9 +243,10 @@
 }
 .range-thumb:focus-visible::-webkit-slider-thumb { outline: 3px solid #a9d7f3; }
 
-/* Nunca scroll horizontal en la página. Sólo en <body> (pasa al viewport) y
-   con `clip`: si <html> o <body> se vuelven contenedores de scroll, el header
-   sticky deja de estar fijo. */
-body {
+/* Nunca scroll horizontal ni "zoom out" en mobile por contenido más ancho que
+   la pantalla. Va en <html>, que siempre pasa su overflow al viewport; con
+   `clip` el <body> nunca se vuelve contenedor de scroll, así que el header
+   sticky sigue fijo. (El bloqueo de scroll del menú también usa <html>.) */
+html {
   overflow-x: clip;
 }
